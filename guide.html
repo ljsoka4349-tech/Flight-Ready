@@ -72,7 +72,7 @@
           <tr><td>사례 번호</td><td>객실 사고사례 #03</td></tr>
           <tr><td>제목</td><td>기내 보조배터리 화재</td></tr>
           <tr><td>바탕 사고</td><td>에어부산 391편, 2025년 1월 28일, A321-200, 김해국제공항 계류장에서 출발 대기 중 후방 선반 화재</td></tr>
-          <tr><td>영상 길이</td><td>약 89초 (세로 9:16, 가로 16:9 두 가지)</td></tr>
+          <tr><td>영상 길이</td><td>약 98초 (세로 9:16, 가로 16:9 두 가지) · 다큐멘터리 재연 톤</td></tr>
           <tr><td>퀴즈</td><td>3문항 (화재 징후 발견, 진화냐 탈출이냐, 탈출 지휘)</td></tr>
           <tr><td>정리 자료</td><td>핵심 교훈 카드 4장(한영 병기), 비상탈출 구령 연습</td></tr>
         </tbody>
@@ -351,10 +351,10 @@ python3 render169.py ../media/oz214_16x9.mp4
 # 사례 #02
 python3 render_jl516.py ../media/jl516_9x16.mp4
 python3 render169_jl516.py ../media/jl516_16x9.mp4
-# 사례 #03
-python3 render_bx391.py ../media/bx391_9x16.mp4
-python3 render169_bx391.py ../media/bx391_16x9.mp4</code></pre>
-      <p>음향은 외부 음원 없이 <code>tools/soundtrack.py</code>(사례 #02는 <code>soundtrack_jl516.py</code>, #03은 <code>soundtrack_bx391.py</code>)로 합성하며, 만든 뒤 ffmpeg로 영상에 입힙니다.</p>
+# 사례 #03 (다큐 재연 톤: 세로·가로를 한 번에, 공통 도구 doclib.py)
+python3 render_bx391_doc.py 세로.mp4 가로.mp4
+python3 soundtrack_bx391_doc.py soundtrack.wav</code></pre>
+      <p>음향은 외부 음원 없이 <code>tools/soundtrack.py</code>(사례 #02는 <code>soundtrack_jl516.py</code>, #03은 <code>soundtrack_bx391_doc.py</code>)로 합성하며, 만든 뒤 ffmpeg로 영상에 입힙니다.</p>
       <pre><code>python3 soundtrack.py soundtrack.wav
 ffmpeg -i ../media/oz214_9x16.mp4 -i soundtrack.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 128k -shortest -movflags +faststart out.mp4</code></pre>
       <p>장면 길이를 바꾸면 <code>js/cases.js</code>의 <code>pauseAt</code>, <code>reviewFrom</code>, <code>impactAt</code>도 함께 맞춰야 퀴즈가 제 장면에서 멈춥니다.</p>

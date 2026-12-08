@@ -223,13 +223,13 @@ window.FR_CASES = [
   {
     // 사례 #03 · 사실 근거: 항공철도사고조사위원회 예비보고서(2025. 3), 국과수 감정 결과(2025. 3. 14),
     // 국토교통부 보조배터리 기내 안전관리 표준안(2025. 3. 1). 승객 증언과 항공사 설명이 다른 부분은 해설에 둘 다 적었다.
-    // 타이밍은 tools/render_bx391.py 장면 기준(초). 충돌 장면이 없으므로 impactAt(진동)은 두지 않는다.
+    // 타이밍은 tools/render_bx391_doc.py(다큐 재연 톤) 장면 기준(초). 충돌 장면이 없으므로 impactAt(진동)은 두지 않는다.
     id: "case03",
     no: "#03",
     title: "기내 보조배터리 화재",
     titleEn: "Cabin Accident Case #03",
     subtitle: "2025. 1. 28 · A321-200 · 김해국제공항 계류장",
-    duration: 88.5,
+    duration: 98,
     videos: {
       portrait: "media/bx391_9x16.mp4",
       landscape: "media/bx391_16x9.mp4",
@@ -242,8 +242,8 @@ window.FR_CASES = [
     quizzes: [
       {
         id: "q1",
-        pauseAt: 16.5,
-        reviewFrom: 11.5,
+        pauseAt: 21.5,
+        reviewFrom: 14,
         topic: "화재 징후 발견",
         question:
           "출발을 기다리는 중, 후방 선반에서 '타닥타닥' 소리가 나더니 선반 틈으로 연기가 새어 나옵니다. 근처 객실승무원이 가장 먼저 할 일은?",
@@ -264,8 +264,8 @@ window.FR_CASES = [
       },
       {
         id: "q2",
-        pauseAt: 28.0,
-        reviewFrom: 23.5,
+        pauseAt: 32,
+        reviewFrom: 26,
         topic: "진화냐 탈출이냐",
         question:
           "소화기를 들고 선반 앞에 왔지만 연기가 이미 자욱하고 선반에서 불똥이 떨어집니다. 선반 안은 보이지 않습니다. 기체는 지상 계류장에 있습니다. 가장 적절한 판단은?",
@@ -286,8 +286,8 @@ window.FR_CASES = [
       },
       {
         id: "q3",
-        pauseAt: 38.3,
-        reviewFrom: 34.5,
+        pauseAt: 46,
+        reviewFrom: 42,
         topic: "탈출 지휘",
         question:
           '탈출 지시가 내려졌습니다. 승객들이 "불이야!"를 외치며 일어나 통로로 몰리고, 기내방송은 나가지 않습니다. 객실승무원이 할 일은?',
