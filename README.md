@@ -95,7 +95,7 @@ api/models.js     Vercel 서버 함수: 최신 모델 목록
 api/config.js     Vercel 서버 함수: 서버 키·접근 코드 설정 여부
 package.json      서버 함수용 Anthropic SDK
 media/            영상(세로·가로)과 포스터 이미지
-tools/            영상을 다시 만드는 스크립트 (render.py 세로, render169.py 가로, soundtrack.py 음향 · 사례 #02는 *_jl516.py)
+tools/            영상을 다시 만드는 스크립트 (render.py 세로, render169.py 가로, soundtrack.py 음향 · 사례 #02는 *_jl516.py, #03은 *_bx391.py)
 ```
 
 ## 사고사례 추가하기
@@ -112,6 +112,8 @@ python3 render.py ../media/oz214_9x16.mp4
 python3 render169.py ../media/oz214_16x9.mp4
 python3 render_jl516.py ../media/jl516_9x16.mp4      # 사례 #02
 python3 render169_jl516.py ../media/jl516_16x9.mp4
+python3 render_bx391.py ../media/bx391_9x16.mp4      # 사례 #03
+python3 render169_bx391.py ../media/bx391_16x9.mp4
 ```
 
 음향은 외부 음원 없이 `tools/soundtrack.py`로 직접 합성합니다. 장면별 구성은 파일 맨 위 주석에 있습니다. 비명이나 사람 목소리는 넣지 않았습니다. 영상을 다시 만든 뒤 음향을 입히려면:

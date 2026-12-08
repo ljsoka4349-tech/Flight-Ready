@@ -184,7 +184,7 @@ DX = {1: 890, 2: 720, 3: 470, 4: 215}
 def door_xy(n, side):
     return DX[n], (FY0 if side == "L" else FY1)
 
-def cabin(img, doors=None, smoke=0.0, fires=(), eng=0.0, t=0.0, hl=None):
+def cabin(img, doors=None, smoke=0.0, fires=(), eng=0.0, t=0.0, hl=None, smoke_x=470):
     """doors: {'L1': 'open'|'block'} · fires: 불이 보이는 문 · eng: 오른쪽 엔진 회전 표시"""
     doors = doors or {}
     d = ImageDraw.Draw(img)
@@ -211,11 +211,11 @@ def cabin(img, doors=None, smoke=0.0, fires=(), eng=0.0, t=0.0, hl=None):
     for i, k in enumerate(fires):
         x, y = door_xy(int(k[1]), k[0])
         fire(ld, x, y - 95 if k[0] == "L" else y + 95, 0.85, 100 + i * 7 + int(t * 5) % 3, spread=70, n=12)
-    if smoke > 0:   # 3번 문 근처에서 퍼지는 연기
+    if smoke > 0:   # smoke_x 근처에서 퍼지는 연기 (기본: 3번 문)
         rnd = random.Random(3)
         for i in range(40):
             sx = rnd.uniform(120, 900); sy = rnd.uniform(FY0 + 15, FY1 - 15)
-            near = 1 - min(1, abs(sx - 470) / 700)
+            near = 1 - min(1, abs(sx - smoke_x) / 700)
             a = clamp01(smoke * 1.6 - (1 - near) * 0.9)
             if a > 0:
                 r = rnd.uniform(26, 50)
