@@ -244,26 +244,35 @@
   }
 
   // ---------- 단계: 소개 ----------
+  // 1단계: 시나리오 선택 화면 (기체 그림 없이). 고르면 다음 화면에서 시뮬레이션이 진행된다.
   function intro() {
     phase = "intro";
     setup(SCENARIOS[0]);
     renderSteps();
     banner("");
     $("simDebrief").classList.add("hidden");
-    $("simMain").classList.remove("hidden");
-    panel("비상탈출 지휘 시뮬레이션", `
-      <p>당신은 이 비행기의 객실 책임 승무원입니다. 착륙 직전부터 모든 승객이 탈출할 때까지 직접 판단하고 지휘합니다.</p>
-      <ol class="sim-howto">
-        <li><b>착륙 전 점검</b> · 좌석벨트를 매지 않은 승객(주황색 고리)을 찾아 누르세요.</li>
-        <li><b>충격 대비</b> · 이상 징후가 보이면 몇 초 안에 올바른 행동을 고르세요.</li>
-        <li><b>상황 판단</b> · 기체가 멈추면 출구를 눌러 창밖을 확인하고, 조종실 보고와 탈출 개시를 판단하세요.</li>
-        <li><b>탈출 지휘</b> · 안전한 출구는 열고, 위험하거나 고장 난 출구는 막아 승객을 다른 곳으로 보내세요.</li>
+    $("simMain").classList.add("hidden");
+    const box = $("simIntro");
+    box.classList.remove("hidden");
+    box.innerHTML = `
+      <div class="si-hero">
+        <img src="media/sim_card.jpg" alt="">
+        <div class="si-in">
+          <div class="kicker">EVACUATION COMMAND</div>
+          <h1 class="si-t">비상탈출 지휘 시뮬레이션</h1>
+          <p>당신은 이 비행기의 객실 책임 승무원입니다. 착륙 직전부터 승객 140명이 모두 탈출할 때까지 직접 판단하고 지휘합니다.</p>
+        </div>
+      </div>
+      <ol class="si-steps">
+        <li><b>착륙 전 점검</b><span>좌석벨트를 매지 않은 승객(주황색 고리)을 찾아 누릅니다.</span></li>
+        <li><b>충격 대비</b><span>이상 징후가 보이면 몇 초 안에 올바른 행동을 고릅니다.</span></li>
+        <li><b>상황 판단</b><span>8개 출구 승무원의 보고를 보고 출구마다 열기·막기를 정합니다.</span></li>
+        <li><b>탈출 지휘</b><span>탈출을 개시하면 모든 출구가 동시에 실행됩니다. 고장 난 출구는 바로 막습니다.</span></li>
       </ol>
-      <p class="muted small">시나리오를 고르면 시작합니다. 출구 위험 요소는 직접 확인하기 전까지 보이지 않습니다.</p>`);
-    $("simText").appendChild(scenarioPicker());
+      <div class="sec-head"><h2 class="h2">시나리오 선택</h2><span class="muted small">출구 위험 요소는 승무원이 확인하기 전까지 보이지 않습니다</span></div>`;
+    box.appendChild(scenarioPicker());
+    window.scrollTo(0, 0);
     actions([]);
-    stats();
-    draw();
   }
   function scenarioPicker() {
     const box = document.createElement("div");
@@ -272,8 +281,8 @@
     for (const s of all) {
       const b = document.createElement("button");
       b.className = "scn";
-      b.innerHTML = `<b>${s.id === "R" ? "🎲" : "시나리오 " + s.id}</b> <span></span><div class="muted small"></div>`;
-      b.querySelector("span").textContent = s.name;
+      b.innerHTML = `<b>${s.id === "R" ? "🎲 무작위" : "시나리오 " + s.id}</b><span class="scn-name"></span><div class="muted small"></div><em class="scn-go">시작 →</em>`;
+      b.querySelector(".scn-name").textContent = s.name;
       b.querySelector("div").textContent = s.id === "R" ? s.brief : s.brief;
       b.addEventListener("click", () => start(s.id === "R" ? SCENARIOS[Math.floor(Math.random() * SCENARIOS.length)] : s, s.id === "R"));
       box.appendChild(b);
@@ -284,6 +293,11 @@
   // ---------- 단계: 착륙 전 점검 ----------
   function start(scn, hidden) {
     audio();
+    // 2단계: 선택 화면을 닫고 시뮬레이션 화면으로
+    $("simIntro").classList.add("hidden");
+    $("simMain").classList.remove("hidden");
+    window.scrollTo(0, 0);
+    layout();
     setup(scn);
     ev.hiddenScenario = !!hidden;
     phase = "check"; phaseT = 0;

@@ -376,3 +376,28 @@ body.on-home .sim-card .pill { background: rgba(255,255,255,0.14); color: #e4e9f
   .sim-card .t { font-size: 22px; }
 }
 body.on-home .hero, body.on-home .sim-card { color: #f5f7fb; }
+
+/* 시뮬레이션 1단계: 시나리오 선택 화면 */
+.sim-intro { max-width: 1100px; margin: 0 auto; }
+.si-hero { position: relative; border-radius: 20px; overflow: hidden; min-height: 240px; display: flex; align-items: flex-end; border: 1px solid rgba(217,180,90,0.3); }
+.si-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; }
+.si-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(8,16,34,0.95) 5%, rgba(8,16,34,0.45) 60%, rgba(8,16,34,0.15)); }
+.si-in { position: relative; z-index: 1; padding: 24px 26px; max-width: 700px; }
+.si-t { font-size: 30px; margin: 8px 0; font-weight: 900; }
+.si-in p { margin: 0; color: #cdd5e3; line-height: 1.6; }
+.si-steps { list-style: none; counter-reset: st; padding: 0; margin: 18px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.si-steps li { counter-increment: st; background: rgba(255,255,255,0.05); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 4px; line-height: 1.5; }
+.si-steps li::before { content: counter(st); width: 26px; height: 26px; border-radius: 50%; background: var(--gold); color: #12203c; font-weight: 900; display: grid; place-items: center; font-size: 14px; }
+.si-steps span { color: var(--muted); font-size: 14px; }
+.sim-intro .sec-head { margin-top: 26px; }
+.sim-intro .scn-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.sim-intro .scn { display: grid; gap: 4px; padding: 16px 18px; border-radius: 16px; }
+.sim-intro .scn b { color: var(--gold); font-size: 14px; letter-spacing: 0.04em; }
+.scn-name { font-size: 18px; font-weight: 800; }
+.scn-go { font-style: normal; font-weight: 900; color: var(--gold); margin-top: 6px; }
+.sim-intro .scn:hover { border-color: var(--gold); background: rgba(217,180,90,0.08); }
+@media (max-width: 760px) {
+  .si-steps { grid-template-columns: 1fr 1fr; }
+  .sim-intro .scn-list { grid-template-columns: 1fr; }
+  .si-t { font-size: 24px; }
+}
