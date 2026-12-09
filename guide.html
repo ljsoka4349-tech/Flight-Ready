@@ -246,7 +246,7 @@
         <details><summary>진동이 안 와요</summary><p>아이폰과 PC 브라우저는 웹 진동을 지원하지 않습니다. 안드로이드에서는 설정의 진동 항목과 휴대폰 무음·진동 설정을 확인하세요.</p></details>
         <details><summary>아이폰에서 충돌 장면 소리가 아예 안 나요</summary><p>‘충돌음 작게’가 켜져 있으면 아이폰은 그 구간만 음소거합니다. 소리를 듣고 싶다면 설정에서 끄세요.</p></details>
         <details><summary>‘구령 듣기’가 아무 소리가 없어요</summary><p>브라우저 음성 읽기 기능을 쓰므로, 기기에 한국어 음성이 없으면 소리가 나지 않거나 다른 목소리로 읽습니다. 지원하지 않는 브라우저에서는 안내 창이 뜹니다.</p></details>
-        <details><summary>챗봇이 '키 필요'라고 나와요</summary><p>교관이 서버에 API 키를 아직 설정하지 않은 상태입니다. 교관에게 문의하거나, 개인 Anthropic API 키가 있다면 챗봇 <b>설정</b>에 넣고 저장하세요.</p></details>
+        <details><summary>챗봇에 '기본 교관 모드'라고 나와요</summary><p>API 키 없이 앱에 들어 있는 사고사례·퀴즈 해설·교훈 범위에서 답하는 모드입니다. 그대로 써도 되고, 자유로운 질문까지 AI로 답하게 하려면 교관이 서버에 API 키를 설정하거나 개인 Anthropic API 키를 챗봇 <b>설정</b>에 넣으세요.</p></details>
         <details><summary>챗봇이 '접근 코드가 맞지 않습니다'라고 해요</summary><p>수업용 접근 코드가 설정되어 있습니다. 교관에게 받은 코드를 챗봇 <b>설정 → 수업 접근 코드</b>에 넣으세요.</p></details>
         <details><summary>실제 사고 영상인가요?</summary><p>아닙니다. 각 사고의 공개 조사 자료를 바탕으로 도형으로 그린 교육용 재구성 영상입니다.</p></details>
       </div>
@@ -277,7 +277,8 @@
       <p>GitHub Pages, Netlify, Vercel 같은 정적 호스팅에 저장소 폴더를 그대로 올리면 됩니다. 이 설명서도 함께 배포되어 <code>/guide.html</code> 주소로 열리고, 앱 첫 화면의 <b>설명서</b> 버튼과 연결됩니다.</p>
 
       <h2 class="h2" id="ai">AI 교관 챗봇 설정 (API 키)</h2>
-      <p>챗봇은 Vercel 서버 함수(<code>api/</code> 폴더)를 거쳐 Claude API를 부릅니다. 키를 넣는 방법은 두 가지이며, 둘 다 있으면 학생이 넣은 개인 키를 먼저 씁니다.</p>
+      <p>키가 없어도 챗봇은 <b>기본 교관 모드</b>로 동작합니다. 앱의 사례·퀴즈 해설·교훈과 객실안전 기본 주제로 답하고, 퀴즈 중에는 힌트를, 시뮬레이션 뒤에는 결과 해설을 줍니다. 키를 설정하면 AI 교관으로 자동 전환됩니다.</p>
+      <p>AI 교관은 Vercel 서버 함수(<code>api/</code> 폴더)를 거쳐 Claude API를 부릅니다. 키를 넣는 방법은 두 가지이며, 둘 다 있으면 학생이 넣은 개인 키를 먼저 씁니다.</p>
       <h3>방법 1 · 서버 키 (수업용 권장)</h3>
       <ol>
         <li><a href="https://console.anthropic.com/">Anthropic Console</a>에서 API 키를 만듭니다.</li>

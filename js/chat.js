@@ -1,5 +1,6 @@
 // AI 교관 챗봇 (화면 오른쪽 아래). 질문은 /api/chat(Vercel 서버 함수)을 거쳐 Claude로 간다.
 // API 키: ① Vercel 환경변수 ANTHROPIC_API_KEY(교사가 한 번 설정, 학생은 키 불필요) 또는 ② 이 브라우저에 직접 입력한 개인 키.
+// 키가 없거나 AI 연결이 실패하면 기본 교관 모드(js/coach.js)가 앱 안의 사례·교훈으로 답한다.
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -174,13 +175,21 @@
       server = r.ok ? await r.json() : null;
     } catch { server = null; }
     renderStatus();
+    if (!history.length) renderHistory(); // 연결 상태에 맞는 인사말로 다시 그림
     if (server && server.serverKey && server.accessCodeRequired && !cfg.key) $("chatCodeRow").classList.remove("hidden");
     // 키가 있으면 자동으로 최신 목록을 한 번 받아 둔다 (하루 1회)
     const stale = !modelsFetchedAt || Date.now() - new Date(modelsFetchedAt).getTime() > 86400000;
     if ((cfg.key || (server && server.serverKey)) && stale) loadModels(true);
   }
+  const aiReady = () => !!(cfg.key || (server && server.serverKey));
   function renderStatus() {
     const st = $("chatStatus"), info = $("chatKeyInfo");
+    if (!aiReady()) {
+      st.textContent = "기본 교관 모드"; st.className = "pill yel";
+      info.textContent = "지금은 API 키 없이 기본 교관 모드로 답합니다. 앱에 들어 있는 사고사례·퀴즈 해설·교훈 범위에서 답해요. 교사가 Vercel 환경변수 ANTHROPIC_API_KEY를 한 번 설정하거나 아래에 개인 키를 넣으면 AI 교관으로 자동 전환됩니다.";
+      $("chatKey").value = ""; $("chatCode").value = cfg.code || "";
+      return;
+    }
     if (cfg.key) { st.textContent = "개인 키"; st.className = "pill grn"; info.textContent = "개인 API 키로 연결합니다. 지우면 서버 키(설정된 경우)를 씁니다."; }
     else if (server && server.serverKey) { st.textContent = "연결됨"; st.className = "pill grn"; info.textContent = "교사가 서버에 API 키를 설정해 두었습니다. 학생은 키 없이 바로 질문하면 됩니다."; }
     else if (server) { st.textContent = "키 필요"; st.className = "pill red"; info.textContent = "서버에 API 키가 없습니다. 아래에 개인 키를 넣거나, 교사가 Vercel 환경변수 ANTHROPIC_API_KEY를 설정해 주세요."; }
@@ -223,7 +232,9 @@
   function renderHistory() {
     $("chatLog").innerHTML = "";
     if (!history.length) {
-      bubble("assistant", "안녕하세요, AI 객실안전 교관입니다. 사고사례 영상, 퀴즈, 시뮬레이션에서 궁금한 점을 물어보세요.\n\n지금 보고 있는 화면 정보도 함께 참고해서 답합니다.");
+      bubble("assistant", aiReady()
+        ? "안녕하세요, AI 객실안전 교관입니다. 사고사례 영상, 퀴즈, 시뮬레이션에서 궁금한 점을 물어보세요.\n\n지금 보고 있는 화면 정보도 함께 참고해서 답합니다."
+        : "안녕하세요, 객실안전 교관입니다. 지금은 **기본 교관 모드**로, 앱에 들어 있는 사고사례·퀴즈 해설·교훈 범위에서 답해요.\n\n아래 질문을 누르거나 궁금한 점을 적어 보세요.");
     }
     for (const m of history) bubble(m.role, m.content, m.meta || "");
     renderChips();
@@ -253,6 +264,18 @@
     $("chatChips").classList.add("hidden");
     const out = bubble("assistant", "", "typing");
     out.innerHTML = '<span class="dots3"><i></i><i></i><i></i></span>';
+    if (!aiReady()) {
+      busy = { abort() {} };
+      setSending(true);
+      await new Promise((r) => setTimeout(r, 350));
+      busy = null; setSending(false);
+      const a = offline(text);
+      out.classList.remove("typing"); out.innerHTML = md(a);
+      history.push({ role: "assistant", content: a });
+      history = history.slice(-40); store.set("history", history);
+      $("chatLog").scrollTop = $("chatLog").scrollHeight;
+      return;
+    }
     const ctrl = new AbortController();
     busy = ctrl;
     setSending(true);
@@ -310,6 +333,13 @@
       out.innerHTML = md(answer);
       history.push({ role: "assistant", content: answer });
       if (served && served !== cfg.model) note(`이번 답변은 ${nameOf(served)} 모델이 대신 작성했습니다.`);
+    } else if (failed && !/멈췄습니다/.test(failed)) {
+      // AI 연결이 안 되면 기본 교관이 대신 답한다
+      const a = offline(text);
+      out.innerHTML = md(a);
+      history.push({ role: "assistant", content: a });
+      note(`AI 교관에 연결하지 못해 기본 교관 모드로 답했어요. (${failed})`);
+      failed = null;
     } else {
       out.remove();
       history.pop(); // 답이 없으면 질문도 기록에서 빼서 다시 보낼 수 있게
@@ -320,6 +350,13 @@
     history = history.slice(-40);
     store.set("history", history);
     $("chatLog").scrollTop = $("chatLog").scrollHeight;
+  }
+  function offline(text) {
+    const quizOpen = !$("quiz").classList.contains("hidden");
+    let simReport = lastSimReport;
+    if (window.FR_SIM && window.FR_SIM.active() && window.FR_SIM.describe().startsWith("시뮬레이션 결과")) simReport = window.FR_SIM.describe();
+    return window.FR_COACH ? window.FR_COACH.answer(text, { quizTitle: quizOpen ? $("qTitle").textContent : null, simReport })
+      : "기본 교관을 불러오지 못했습니다. 페이지를 새로 고침해 주세요.";
   }
   function setSending(on) {
     const b = $("chatSend");
