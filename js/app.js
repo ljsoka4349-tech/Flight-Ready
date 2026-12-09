@@ -98,7 +98,7 @@
     video.setAttribute("src", src);
     video.load();
     video.addEventListener("loadedmetadata", () => {
-      video.currentTime = t;
+      if (t > 0) video.currentTime = t; // 0초로 되감으면 포스터가 사라지므로 처음부터일 때는 건너뜀
       if (wasPlaying) video.play().catch(() => {});
     }, { once: true });
   }
@@ -117,7 +117,7 @@
     renderMarks();
     show("player");
     const start = reviewQuiz ? reviewQuiz.reviewFrom : 0;
-    video.addEventListener("loadedmetadata", () => { video.currentTime = start; updateTime(); }, { once: true });
+    video.addEventListener("loadedmetadata", () => { if (start > 0) video.currentTime = start; updateTime(); }, { once: true });
     $("bigPlay").classList.remove("hidden");
     $("playBtn").textContent = "재생";
     updateQuizCount();
