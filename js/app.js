@@ -53,6 +53,7 @@
   // ---------- 화면 전환 ----------
   function show(id) {
     for (const s of ["home", "player", "result", "sim"]) $(s).classList.toggle("hidden", s !== id);
+    document.body.classList.toggle("on-home", id === "home");
     window.scrollTo(0, 0);
   }
 

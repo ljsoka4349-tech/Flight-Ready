@@ -186,6 +186,7 @@
   // ---------- 화면 ----------
   function show() {
     for (const s of ["home", "player", "result", "sim"]) $(s).classList.toggle("hidden", s !== "sim");
+    document.body.classList.remove("on-home");
     window.scrollTo(0, 0);
   }
   function log(msg, kind = "") {
@@ -1218,7 +1219,7 @@
       for (const id of order) {
         const d = document.createElement("div");
         d.className = "door-card"; d.dataset.id = id; d.style.setProperty("--ord", String(["L1", "R1", "L2", "R2", "L3", "R3", "L4", "R4"].indexOf(id)));
-        d.innerHTML = `<canvas width="240" height="84"></canvas><div class="dh"><b>${id}</b><span class="st"></span></div><div class="rp"></div><div class="db"><button type="button" data-a="open">열기</button><button type="button" data-a="block">막기</button></div>`;
+        d.innerHTML = `<canvas width="240" height="84"></canvas><div class="dinfo"><div class="dh"><b>${id}</b><span class="st"></span></div><div class="rp"></div><div class="db"><button type="button" data-a="open">열기</button><button type="button" data-a="block">막기</button></div></div>`;
         d.querySelector("canvas").addEventListener("click", () => openExitSheet(exitById(id)));
         d.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => doorAction(exitById(id), b.dataset.a)));
         grid.appendChild(d);
