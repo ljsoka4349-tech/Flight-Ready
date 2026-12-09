@@ -165,7 +165,7 @@
     EXIT_X.forEach((x, i) => {
       for (const side of ["L", "R"]) {
         const id = side + (i + 1);
-        exits.push({ id, x, side, hazard: sc.hazards[id] || "clear", assessed: false, assessedAt: null, state: "closed", timer: 0, queue: [], served: 0, svc: 0, failedAt: null, openedAt: null, blockedAt: null, unassessedOpen: false, plan: null, reportAt: null, pendingOpen: null, selfAt: null, selfAct: false });
+        exits.push({ id, x, side, hazard: sc.hazards[id] || "clear", assessed: false, assessedAt: null, state: "closed", timer: 0, queue: [], served: 0, svc: 0, failedAt: null, openedAt: null, blockedAt: null, unassessedOpen: false, maxQueue: 0, spreadUntil: 0, crowdHintAt: -99, plan: null, reportAt: null, pendingOpen: null, selfAt: null, selfAct: false });
       }
     });
     // 좌석 만들기
@@ -179,7 +179,7 @@
     }));
     smoke = 0; clock = 0; phaseT = 0; shake = 0; flash = 0;
     bubbles = []; stopAmbient(); $("simDoors").classList.add("hidden");
-    ev = { found: 0, brace: null, braceAt: null, crewHurt: false, impactInj: 0, reported: null, initiatedBy: null, initiatedAt: null, commandAt: null, dropCmds: 0, autoRedirect: 0, endAt: null };
+    ev = { found: 0, brace: null, braceAt: null, crewHurt: false, impactInj: 0, reported: null, initiatedBy: null, initiatedAt: null, commandAt: null, dropCmds: 0, autoRedirect: 0, spread: 0, crowded: [], endAt: null };
     logs = [];
   }
 
@@ -434,6 +434,7 @@
     const list = [];
     if (ev.commandAt === null) list.push({ label: "📣 구령: \"벨트 풀어! 짐 버려! 나와!\"", primary: true, on: giveCommand });
     list.push({ label: "🧳 \"짐 버려!\"", on: dropBags, id: "simDrop" });
+    list.push({ label: "↔ 혼잡 출구 분산", on: spreadCrowded });
     list.push({ label: S.speed === 1 ? "⏩ 2배속" : "▶ 1배속", on: () => { S.speed = S.speed === 1 ? 2 : 1; renderEvacActions(); } });
     actions(list);
   }
@@ -455,6 +456,30 @@
     let n = 0;
     for (const p of pax) if (p.lug && !p.dropped && p.state !== "out" && rnd() < 0.75) { p.dropped = true; n++; }
     log(`"짐 버려!" · 승객 ${n}명이 짐을 내려놓음`, n ? "ok" : "");
+  }
+
+  // 혼잡한 출구에서 승객을 다른 열린 출구로 나눠 보낸다 (문 앞 몇 명만 남김)
+  function spreadExit(e, quiet) {
+    if (e.state !== "open" && e.state !== "opening") return 0;
+    const others = exits.filter((x) => x !== e && usable(x));
+    if (!others.length) { if (!quiet) log(`${e.id}: 보낼 다른 열린 출구가 없습니다`, "warn"); return 0; }
+    const keep = 4;
+    const moved = e.queue.splice(keep);
+    for (const p of pax) if (p.exit === e && p.state === "move") moved.push(p);
+    for (const p of moved) { p.state = "move"; p.exit = null; p.path = []; p.avoid = e; p.avoidUntil = clock + 12; p.reTimer = 0; }
+    e.spreadUntil = clock + 5;
+    ev.spread++;
+    say("이쪽 붐빕니다! 저쪽 출구로!", [e.id]);
+    log(`${e.id} 분산 유도 · 승객 ${moved.length}명을 다른 출구로 보냄`, moved.length ? "ok" : "");
+    return moved.length;
+  }
+  function spreadCrowded() {
+    const open = exits.filter((e) => usable(e));
+    if (open.length < 2) { log("분산할 다른 열린 출구가 없습니다", "warn"); return; }
+    const avg = open.reduce((a, e) => a + e.queue.length, 0) / open.length;
+    const crowded = open.filter((e) => e.queue.length >= 8 && e.queue.length > avg + 4);
+    if (!crowded.length) { log("지금은 크게 붐비는 출구가 없습니다", ""); return; }
+    for (const e of crowded) spreadExit(e, true);
   }
 
   // ---------- 출구 조작 ----------
@@ -523,7 +548,9 @@
     for (const e of exits) {
       if (!usable(e)) continue;
       const ay = e.side === "L" ? AISLES[0] : AISLES[1];
-      const c = Math.abs(p.x - e.x) + Math.abs(p.y - ay) * 0.5 + e.queue.length * 0.9 + (e.state === "opening" ? e.timer * 1.1 : 0) + rnd() * 2;
+      let c = Math.abs(p.x - e.x) + Math.abs(p.y - ay) * 0.5 + e.queue.length * 0.9 + (e.state === "opening" ? e.timer * 1.1 : 0) + rnd() * 2;
+      if (p.avoid === e && clock < p.avoidUntil) c += 80;   // 분산 유도로 돌려보낸 승객
+      else if (clock < e.spreadUntil) c += 8;               // 승무원이 다른 출구로 보내는 중
       if (c < bestC) { bestC = c; best = e; }
     }
     return best;
@@ -591,6 +618,14 @@
       e.state = "failed";
     }
     if (e.state !== "open") return;
+    e.maxQueue = Math.max(e.maxQueue, e.queue.length);
+    const imbalance = e.queue.length >= 15 && exits.some((x) => x !== e && x.state === "open" && x.queue.length < e.queue.length / 3);
+    if (imbalance && !ev.crowded.includes(e.id)) ev.crowded.push(e.id);
+    if (e.crowdHintAt > 0 && e.queue.length < 8 && $("simBanner").textContent.startsWith(e.id + " 출구에 승객이 몰렸")) banner("탈출 진행 중 · 출구판에서 고장 난 출구는 막고, 붐비는 출구는 분산하세요", "info");
+    if (imbalance && clock - e.crowdHintAt > 12) {
+      e.crowdHintAt = clock;
+      banner(`${e.id} 출구에 승객이 몰렸습니다 · 출구판의 '분산'이나 '혼잡 출구 분산'을 눌러 다른 출구로 보내세요`, "warn");
+    }
     e.svc -= dt;
     // 줄 서 있는 위치
     e.queue.forEach((p, i) => {
@@ -1233,11 +1268,11 @@
       for (const id of order) {
         const d = document.createElement("div");
         d.className = "door-card"; d.dataset.id = id; d.style.setProperty("--ord", String(["L1", "R1", "L2", "R2", "L3", "R3", "L4", "R4"].indexOf(id)));
-        d.innerHTML = `<canvas width="240" height="84"></canvas><div class="dinfo"><div class="dh"><b>${id}</b><span class="st"></span></div><div class="rp"></div><div class="db"><button type="button" data-a="open">열기</button><button type="button" data-a="block">막기</button></div></div>`;
+        d.innerHTML = `<canvas width="240" height="84"></canvas><div class="dinfo"><div class="dh"><b>${id}</b><span class="st"></span></div><div class="rp"></div><div class="db"><button type="button" data-a="open">열기</button><button type="button" data-a="block">막기</button><button type="button" data-a="spread">분산</button></div></div>`;
         d.querySelector("canvas").addEventListener("click", () => openExitSheet(exitById(id)));
         d.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => doorAction(exitById(id), b.dataset.a)));
         grid.appendChild(d);
-        doorEls[id] = { el: d, cv: d.querySelector("canvas"), st: d.querySelector(".st"), rp: d.querySelector(".rp"), bo: d.querySelector('[data-a="open"]'), bb: d.querySelector('[data-a="block"]') };
+        doorEls[id] = { el: d, cv: d.querySelector("canvas"), st: d.querySelector(".st"), rp: d.querySelector(".rp"), bo: d.querySelector('[data-a="open"]'), bb: d.querySelector('[data-a="block"]'), bs: d.querySelector('[data-a="spread"]') };
       }
     }
     updateDoors(true);
@@ -1246,6 +1281,7 @@
     if (phase === "stopped") { e.plan = e.plan === a ? null : a; updateDoors(true); return; }
     if (phase !== "evac") return;
     if (a === "open" && (e.state === "closed" || e.state === "blocked")) { e.plan = "open"; e.selfAt = null; openExit(e); }
+    if (a === "spread") { spreadExit(e); updateDoors(true); return; }
     if (a === "block" && e.state !== "blocked") { e.plan = "block"; e.selfAt = null; e.pendingOpen = null; blockExit(e); }
     updateDoors(true);
   }
@@ -1260,12 +1296,15 @@
       const bad = e.assessed && (e.hazard === "fire" || e.hazard === "debris");
       r.rp.textContent = !e.assessed ? "승무원이 창밖 확인 중…" : bad ? (e.hazard === "fire" ? "창밖 화재·검은 연기!" : "창밖 잔해, 슬라이드 공간 없음") : "창밖 이상 없음";
       const st = phase === "stopped" ? (e.plan === "open" ? "열기 지시" : e.plan === "block" ? "막기 지시" : "지시 없음")
-        : { closed: e.pendingOpen !== null ? "여는 중" : "닫힘", opening: e.hazard === "jammed" ? "여는 중" : "슬라이드 팽창 중", open: `개방 · ${e.served}명 탈출`, blocked: "차단 · 재유도", failed: e.hazard === "jammed" ? "문이 안 열림!" : "슬라이드 기내 팽창!" }[e.state];
+        : { closed: e.pendingOpen !== null ? "여는 중" : "닫힘", opening: e.hazard === "jammed" ? "여는 중" : "슬라이드 팽창 중", open: `개방 · 대기 ${e.queue.length} · ${e.served}명 탈출`, blocked: "차단 · 재유도", failed: e.hazard === "jammed" ? "문이 안 열림!" : "슬라이드 기내 팽창!" }[e.state];
       r.st.textContent = st;
       r.el.className = "door-card" + (bad ? " bad" : e.assessed ? " ok" : "") + (e.state === "failed" ? " fail" : "") + (e.state === "open" ? " open" : "") + (e.state === "blocked" ? " blocked" : "");
       r.bo.classList.toggle("on", e.plan === "open"); r.bb.classList.toggle("on", e.plan === "block");
       r.bo.disabled = phase === "evac" && !(e.state === "closed" || e.state === "blocked");
       r.bb.disabled = phase === "evac" && e.state === "blocked";
+      r.bs.hidden = phase !== "evac";
+      r.bs.disabled = !(e.state === "open" && e.queue.length > 4);
+      r.el.classList.toggle("crowd", e.state === "open" && e.queue.length >= 12);
     }
   }
 
@@ -1354,6 +1393,7 @@
       add(ok, `${e.id} 출구 · ${HAZARD_INFO[e.hazard].label}`, d);
     }
     const lugLeft = pax.filter((p) => p.lug && !p.dropped).length;
+    if (ev.crowded.length) add(ev.spread ? 1 : 0, "출구 분산 유도", ev.spread ? `붐빈 출구(${ev.crowded.join(", ")})에서 ${ev.spread}번 분산 유도해 승객을 다른 출구로 보냈습니다.` : `${ev.crowded.join(", ")} 출구에 승객이 15명 넘게 몰렸는데 분산 유도를 하지 않았습니다. 붐비는 출구에서는 "이쪽 붐빕니다! 저쪽 출구로!"를 외쳐 승객을 나눠 보냅니다.`);
     add(lugLeft <= 6 ? 1 : 0, `휴대 수하물`, lugLeft <= 6 ? "짐을 챙기는 승객을 잘 통제했습니다." : `짐을 챙긴 승객 ${lugLeft}명 때문에 출구에서 시간이 늘었습니다. "짐 버려!"를 반복해 외치세요.`);
 
     const score = Math.max(0, Math.round(100 * items.reduce((s, i) => s + (i.ok === 1 ? 1 : i.ok === 0 ? 0.5 : 0), 0) / items.length));
