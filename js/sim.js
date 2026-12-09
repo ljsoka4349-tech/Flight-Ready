@@ -1,5 +1,5 @@
 // 비상탈출 지휘 시뮬레이션
-// 객실 평면도(B777급, 출구 8개) 위에서 착륙 전 점검 → 충격 대비 → 출구 판단 → 탈출 지휘를 직접 해 보고,
+// 위에서 내려다본 기체·객실(B777급, 출구 8개)에서 착륙 전 점검 → 충격 대비 → 출구 판단 → 탈출 지휘를 직접 해 보고,
 // 결과(탈출 시간·부상자·판단별 평가)를 받는다. 수치는 교육용으로 단순화한 모델이며 실제 인증 시험과 다르다.
 (() => {
   "use strict";
@@ -113,6 +113,7 @@
     pax = seats.slice(0, PAX).map((s, i) => ({
       i, sx: s.x, sy: s.y, x: s.x, y: s.y, belted: i >= UNBELTED, lug: rnd() < 0.2, dropped: false,
       state: "seated", delay: 0, exit: null, path: [], speed: between(0.9, 1.35), injured: false, why: null, exposure: 0, reTimer: rnd(),
+      cloth: CLOTH[Math.floor(rnd() * CLOTH.length)], hair: HAIR[Math.floor(rnd() * HAIR.length)], lane: rnd() * 2 - 1, outAt: null, outExit: null, ang: Math.PI,
     }));
     smoke = 0; clock = 0; phaseT = 0; shake = 0; flash = 0;
     ev = { found: 0, brace: null, braceAt: null, crewHurt: false, impactInj: 0, reported: null, initiatedBy: null, initiatedAt: null, commandAt: null, dropCmds: 0, autoRedirect: 0, endAt: null };
@@ -189,7 +190,7 @@
     panel("비상탈출 지휘 시뮬레이션", `
       <p>당신은 이 비행기의 객실 책임 승무원입니다. 착륙 직전부터 모든 승객이 탈출할 때까지 직접 판단하고 지휘합니다.</p>
       <ol class="sim-howto">
-        <li><b>착륙 전 점검</b> · 좌석벨트를 매지 않은 승객(주황색)을 찾아 누르세요.</li>
+        <li><b>착륙 전 점검</b> · 좌석벨트를 매지 않은 승객(주황색 고리)을 찾아 누르세요.</li>
         <li><b>충격 대비</b> · 이상 징후가 보이면 몇 초 안에 올바른 행동을 고르세요.</li>
         <li><b>상황 판단</b> · 기체가 멈추면 출구를 눌러 창밖을 확인하고, 조종실 보고와 탈출 개시를 판단하세요.</li>
         <li><b>탈출 지휘</b> · 안전한 출구는 열고, 위험하거나 고장 난 출구는 막아 승객을 다른 곳으로 보내세요.</li>
@@ -223,7 +224,7 @@
     ev.hiddenScenario = !!hidden;
     phase = "check"; phaseT = 0;
     renderSteps();
-    panel("① 착륙 전 객실 점검", `<p>착륙 3분 전입니다. 객실을 둘러보며 <b>좌석벨트를 매지 않은 승객 ${UNBELTED}명</b>(주황색 점)을 찾아 눌러 벨트를 매게 하세요.</p>
+    panel("① 착륙 전 객실 점검", `<p>착륙 3분 전입니다. 객실을 둘러보며 <b>좌석벨트를 매지 않은 승객 ${UNBELTED}명</b>(주황색 고리가 깜빡이는 승객)을 찾아 눌러 벨트를 매게 하세요.</p>
       <p class="muted small">시나리오: ${hidden ? "무작위(비공개)" : sc.name}</p>`);
     actions([{ label: "점검 끝내기", on: () => toBrace() }]);
     banner("착륙 전 점검 · 벨트 미착용 승객을 찾아 누르세요");
@@ -288,7 +289,7 @@
     log("기체 정지 · 조종실: 좌석에서 대기 지시");
     if (sc.fire) setTimeout(() => { if (phase === "stopped" || phase === "evac") log("타는 냄새가 나기 시작합니다", "warn"); }, 3000);
     panel("③ 기체 정지 · 상황 판단", `<p>조종실은 <b>좌석 대기</b>를 지시했습니다. 하지만 조종실은 객실 밖 상황을 다 볼 수 없습니다.</p>
-      <p>평면도에서 <b>출구(L1~L4, R1~R4)를 눌러 창밖을 확인</b>하세요. 생명이 위험한 상황이면 조종실에 보고하고, 필요하면 직접 탈출을 개시할 수 있습니다.</p>`);
+      <p>화면에서 <b>출구(L1~L4, R1~R4)를 눌러 창밖을 확인</b>하세요. 생명이 위험한 상황이면 조종실에 보고하고, 필요하면 직접 탈출을 개시할 수 있습니다.</p>`);
     renderStoppedActions();
   }
   function renderStoppedActions() {
@@ -333,7 +334,7 @@
       p.state = "wait";
     }
     panel("④ 탈출 지휘", `<p>출구를 눌러 <b>개방</b>하거나 <b>차단·재유도</b>하세요. 열고 나서야 드러나는 고장(슬라이드 이상, 문 변형)도 있습니다.</p>
-      <p class="muted small">노란 테두리 승객은 짐을 챙기고 있어 느립니다. '짐 버려!' 구령으로 줄일 수 있어요.</p>`);
+      <p class="muted small">갈색 가방을 든 승객은 짐을 챙기고 있어 느립니다. '짐 버려!' 구령으로 줄일 수 있어요.</p>`);
     renderEvacActions();
   }
   function renderEvacActions() {
@@ -507,7 +508,7 @@
     });
     if (e.svc <= 0 && e.queue.length) {
       const p = e.queue.shift();
-      p.state = "out"; e.served++;
+      p.state = "out"; e.served++; p.outAt = clock; p.outExit = e;
       if (e.hazard === "fire" && !p.injured && rnd() < 0.45) { p.injured = true; p.why = `불이 난 ${e.id} 출구로 나가다 화상`; }
       if (e.hazard === "debris" && !p.injured && rnd() < 0.5) { p.injured = true; p.why = `잔해가 있는 ${e.id} 출구로 나가다 다침`; }
       let t = 1.05 / (e.hazard === "debris" ? 0.6 : 1);
@@ -546,119 +547,539 @@
   }
 
   // ---------- 그리기 ----------
+  // 지붕을 걷어 낸 기체를 위에서 내려다본 모습. 바깥(활주로·날개·엔진) → 객실 바닥·좌석 → 사람 → 연기 → 바깥 위험 순으로 그린다.
   const cv = $("simCanvas");
   const ctx = cv.getContext("2d");
   let view = { vertical: false, s: 1, ox: 0, oy: 0, dpr: 1, w: 0, h: 0 };
+  const NOSE = 17, TAIL = 20, SIDE = 13; // 객실 밖으로 그릴 여유(모형 단위)
+  const SKIN = 1.3;                      // 동체 외피 두께
   function layout() {
     const wrap = cv.parentElement;
-    const w = wrap.clientWidth;
+    const w = wrap.clientWidth - 16;
     const vertical = w < 560;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const pad = 26;
     let s, h, ox, oy;
     if (vertical) {
-      // 휴대폰: 평면도가 화면 높이 안에 들어오도록 (출구 이름 자리 확보)
-      const fitW = (w - 70) / W;
-      const fitH = Math.max(320, window.innerHeight - 250) / (L + 25);
-      s = Math.max(4.6, Math.min(fitW, fitH));
-      h = s * (L + 25) + 10;
-      ox = (w - W * s) / 2; oy = s * 14 + 4;
+      // 휴대폰: 기수를 위로 세워 화면 높이에 맞춤. 날개는 양옆으로 잘려 보인다.
+      // 사람이 알아볼 만큼 크게 그리되(최소 7px/단위), 꼬리 끝은 조금 잘라 높이를 줄인다
+      const nose = 13, tail = 9;
+      const fitW = (w - 40) / W;
+      const fitH = Math.max(340, window.innerHeight - 230) / (L + nose + tail);
+      s = Math.min(fitW, Math.max(7, fitH));
+      h = s * (L + nose + tail);
+      ox = (w - W * s) / 2; oy = s * nose;
     } else {
-      s = (w - pad * 2 - 40) / (L + 26); h = s * (W + 2) + pad * 2 + 30;
-      ox = pad + 20 + s * 14; oy = pad + 15;
+      s = w / (L + NOSE + TAIL); h = s * (W + SIDE * 2);
+      ox = s * NOSE; oy = s * SIDE;
     }
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     cv.style.height = h + "px";
     view = { vertical, s, dpr, w, h, ox, oy };
+    groundCache = null;
   }
   // 모형 좌표 → 화면 좌표 (CSS 픽셀)
   function toScreen(x, y) {
     const { vertical, s, ox, oy } = view;
     return vertical ? [ox + y * s, oy + x * s] : [ox + x * s, oy + (W - y) * s];
   }
+  let sh = 0;
   function modelTransform() {
     const { vertical, s, ox, oy, dpr } = view;
-    const sh = shake > 0 ? (Math.random() - 0.5) * shake * 8 : 0;
     if (vertical) ctx.setTransform(0, s * dpr, s * dpr, 0, (ox + sh) * dpr, oy * dpr);
     else ctx.setTransform(s * dpr, 0, 0, -s * dpr, (ox + sh) * dpr, (oy + W * s) * dpr);
   }
-  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const now = () => performance.now() / 1000;
+  function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+  // ---- 재사용 그림 ----
+  function makeCanvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+  const PUFF = (() => { // 연기 한 덩이
+    const c = makeCanvas(64, 64), g = c.getContext("2d");
+    const r = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+    r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.45, "rgba(255,255,255,0.55)"); r.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64); return c;
+  })();
+  const PUFF_DARK = (() => {
+    const c = makeCanvas(64, 64), g = c.getContext("2d");
+    const r = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+    r.addColorStop(0, "rgba(28,26,26,0.95)"); r.addColorStop(0.5, "rgba(40,38,38,0.55)"); r.addColorStop(1, "rgba(50,48,48,0)");
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64); return c;
+  })();
+  const NOISE = (() => { // 지면 질감
+    const c = makeCanvas(128, 128), g = c.getContext("2d"), d = g.createImageData(128, 128);
+    for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 40; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 34; }
+    g.putImageData(d, 0, 0); return c;
+  })();
+  let groundCache = null;
+
+  // 지면: 활주로(아스팔트)와 양옆 잔디
+  function drawGround() {
+    const { w, h, dpr } = view;
+    if (!groundCache) {
+      groundCache = makeCanvas(Math.round(w * dpr), Math.round(h * dpr));
+      const g = groundCache.getContext("2d");
+      g.fillStyle = "#243026"; g.fillRect(0, 0, groundCache.width, groundCache.height);
+      // 활주로 띠 (모형 좌표: 기체가 중심선에서 조금 벗어나 멈춤)
+      const band = (y0, y1, col) => {
+        const [ax, ay] = toScreen(-200, y0), [bx, by] = toScreen(300, y1);
+        g.fillStyle = col; g.fillRect(Math.min(ax, bx) * dpr, Math.min(ay, by) * dpr, Math.abs(bx - ax) * dpr, Math.abs(by - ay) * dpr);
+      };
+      band(-26, W + 34, "#3a3e45");
+      band(-25.3, -24.6, "rgba(230,232,236,0.75)"); band(W + 32.6, W + 33.3, "rgba(230,232,236,0.75)");
+      // 중심선 점선
+      for (let x = -40; x < L + 60; x += 12) {
+        const [ax, ay] = toScreen(x, W / 2 + 4.3), [bx, by] = toScreen(x + 6, W / 2 + 3.7);
+        g.fillStyle = "rgba(235,236,238,0.7)"; g.fillRect(Math.min(ax, bx) * dpr, Math.min(ay, by) * dpr, Math.abs(bx - ax) * dpr, Math.abs(by - ay) * dpr);
+      }
+      // 착륙 바퀴 자국 (뒤쪽으로 길게)
+      g.strokeStyle = "rgba(15,15,18,0.45)";
+      for (const yy of [-7, W + 7, W / 2]) {
+        g.lineWidth = Math.max(1, view.s * (yy === W / 2 ? 0.6 : 1.1)) * dpr;
+        g.beginPath(); const [a, b] = toScreen(yy === W / 2 ? -9 : 52, yy); g.moveTo(a * dpr, b * dpr);
+        for (let x = 60; x < L + 120; x += 8) { const [c, d] = toScreen(x, yy + Math.sin(x * 0.07) * 0.8); g.lineTo(c * dpr, d * dpr); }
+        g.stroke();
+      }
+      g.fillStyle = g.createPattern(NOISE, "repeat"); g.fillRect(0, 0, groundCache.width, groundCache.height);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(groundCache, sh * view.dpr, 0);
+  }
+
+  // 날개·엔진·수평꼬리날개 (모형 좌표, side=-1은 왼쪽 y<0)
+  function wingPath(side) {
+    const yb = side < 0 ? -SKIN : W + SKIN, f = (d) => (side < 0 ? yb - d : yb + d);
+    ctx.beginPath();
+    ctx.moveTo(35, yb); ctx.lineTo(70, f(60)); ctx.lineTo(77, f(60)); ctx.lineTo(60, f(9)); ctx.lineTo(58, yb); ctx.closePath();
+  }
+  function stabPath(side) {
+    const c = W / 2, f = (d) => (side < 0 ? c - d : c + d);
+    ctx.beginPath();
+    ctx.moveTo(L + 4, f(3.2)); ctx.lineTo(L + 15, f(21)); ctx.lineTo(L + 19, f(21)); ctx.lineTo(L + 14, f(2.4)); ctx.closePath();
+  }
+  function drawAirframe() {
+    // 그림자
+    ctx.save(); ctx.translate(1.6, -1.6); ctx.fillStyle = "rgba(0,0,0,0.35)";
+    for (const sd of [-1, 1]) { wingPath(sd); ctx.fill(); stabPath(sd); ctx.fill(); }
+    fusePath(0); ctx.fill(); ctx.restore();
+    // 날개
+    for (const sd of [-1, 1]) {
+      wingPath(sd);
+      const yb = sd < 0 ? -SKIN : W + SKIN;
+      const gr = ctx.createLinearGradient(40, yb, 60, yb + sd * 30);
+      gr.addColorStop(0, "#c9ced6"); gr.addColorStop(1, "#aab1bc");
+      ctx.fillStyle = gr; ctx.fill();
+      ctx.strokeStyle = "rgba(60,70,85,0.55)"; ctx.lineWidth = 0.18; ctx.stroke();
+      // 플랩 구분선
+      ctx.strokeStyle = "rgba(70,80,95,0.45)"; ctx.lineWidth = 0.14;
+      for (const k of [0.25, 0.55]) { const d0 = 9 + 51 * k; ctx.beginPath(); ctx.moveTo(60 - (60 - 77) * ((d0 - 9) / 51) - 3.2, yb + sd * d0); ctx.lineTo(60 - (60 - 77) * ((d0 + 9 - 9) / 51) - 3.2, yb + sd * (d0 + 9)); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(56.5, yb + sd * 2); ctx.lineTo(73.5, yb + sd * 58); ctx.stroke();
+      // 엔진 (날개 앞쪽 아래, 위에서 보면 날개 앞으로 튀어나옴)
+      const ey = yb + sd * 10.5;
+      ctx.fillStyle = "#8f97a3"; ctx.fillRect(38, ey - 0.6, 6, 1.2); // 파일런
+      const eg = ctx.createLinearGradient(0, ey - 2.6, 0, ey + 2.6);
+      eg.addColorStop(0, "#9aa2ae"); eg.addColorStop(0.5, "#e4e7ec"); eg.addColorStop(1, "#9aa2ae");
+      ctx.fillStyle = eg;
+      ctx.beginPath(); ctx.moveTo(30, ey - 2.5); ctx.lineTo(40.5, ey - 2.3); ctx.quadraticCurveTo(43, ey, 40.5, ey + 2.3); ctx.lineTo(30, ey + 2.5); ctx.quadraticCurveTo(29.3, ey, 30, ey - 2.5); ctx.fill();
+      ctx.fillStyle = "#2a2f38"; ctx.fillRect(29.6, ey - 2.1, 0.7, 4.2); // 흡입구
+    }
+    // 수평꼬리날개
+    for (const sd of [-1, 1]) { stabPath(sd); ctx.fillStyle = "#bfc5ce"; ctx.fill(); ctx.strokeStyle = "rgba(60,70,85,0.5)"; ctx.lineWidth = 0.16; ctx.stroke(); }
+    // 동체 외피
+    fusePath(0);
+    const fg = ctx.createLinearGradient(0, -SKIN, 0, W + SKIN);
+    fg.addColorStop(0, "#a9b0ba"); fg.addColorStop(0.12, "#eef1f4"); fg.addColorStop(0.88, "#eef1f4"); fg.addColorStop(1, "#a9b0ba");
+    ctx.fillStyle = fg; ctx.fill();
+    ctx.strokeStyle = "rgba(50,60,75,0.6)"; ctx.lineWidth = 0.2; ctx.stroke();
+    // 수직꼬리날개 (위에서 보면 가는 띠)
+    ctx.fillStyle = "#3c5a8c"; ctx.beginPath(); ctx.moveTo(L + 3, W / 2 - 0.5); ctx.lineTo(L + 19.5, W / 2 - 0.35); ctx.lineTo(L + 19.5, W / 2 + 0.35); ctx.lineTo(L + 3, W / 2 + 0.5); ctx.fill();
+    // 조종석 창
+    ctx.fillStyle = "#1d2633";
+    ctx.beginPath(); ctx.moveTo(-12.2, W / 2 - 4.2); ctx.lineTo(-10.6, W / 2 - 4.8); ctx.lineTo(-10.6, W / 2 + 4.8); ctx.lineTo(-12.2, W / 2 + 4.2); ctx.closePath(); ctx.fill();
+    // 객실 창문 (외피 띠 위의 작은 점)
+    ctx.fillStyle = "rgba(40,50,64,0.8)";
+    for (let x = 1; x < L - 1; x += 2.3) {
+      if (EXIT_X.some((ex) => Math.abs(x - ex) < 2.4)) continue;
+      ctx.fillRect(x - 0.35, -SKIN + 0.35, 0.7, 0.55); ctx.fillRect(x - 0.35, W + SKIN - 0.9, 0.7, 0.55);
+    }
+  }
+  function fusePath(m) {
+    const y0 = -SKIN - m, y1 = W + SKIN + m, c = W / 2;
+    ctx.beginPath();
+    ctx.moveTo(-1, y0); ctx.lineTo(L, y0);
+    ctx.bezierCurveTo(L + 9, y0, L + 16, c - 4.5, L + 20, c - 1.6);
+    ctx.lineTo(L + 20, c + 1.6);
+    ctx.bezierCurveTo(L + 16, c + 4.5, L + 9, y1, L, y1);
+    ctx.lineTo(-1, y1);
+    ctx.bezierCurveTo(-9, y1, -15.5, c + 7.5, -16.5, c);
+    ctx.bezierCurveTo(-15.5, c - 7.5, -9, y0, -1, y0);
+    ctx.closePath();
+  }
+
+  // 객실 바닥·좌석·갤리
+  function drawCabin(dark) {
+    // 바닥 (카펫)
+    ctx.fillStyle = "#28324a"; ctx.fillRect(-1, 0, L + 1.5, W);
+    // 통로 카펫
+    ctx.fillStyle = "#313c56";
+    for (const ay of AISLES) ctx.fillRect(0, ay - 1.05, L, 2.1);
+    for (const x of EXIT_X) ctx.fillRect(x - 1.7, 0, 3.4, W);
+    // 카펫 무늬
+    ctx.fillStyle = "rgba(255,255,255,0.025)";
+    for (let x = 0; x < L; x += 1.5) for (let y = 0.7; y < W; y += 1.5) if ((Math.floor(x / 1.5) + Math.floor(y / 1.5)) % 2) ctx.fillRect(x, y, 0.4, 0.4);
+    // 앞뒤 갤리·화장실
+    const box = (x, y, w, h, top) => { ctx.fillStyle = "#5d6473"; ctx.fillRect(x, y, w, h); ctx.fillStyle = top; ctx.fillRect(x + 0.25, y + 0.25, w - 0.5, h - 0.5); ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 0.12; ctx.strokeRect(x, y, w, h); };
+    box(-0.8, 7, 4.2, 10, "#8d939f");          // 앞 갤리
+    box(L - 3.6, 7, 3.4, 10, "#8d939f");       // 뒤 갤리
+    for (const [x0, x1] of [[26.2, 28.9], [54.6, 57.1], [86.2, 88.9]]) { box(x0, 0.2, x1 - x0, 2.4, "#c7ccd4"); box(x0, W - 2.6, x1 - x0, 2.4, "#c7ccd4"); } // 화장실
+    // 좌석
+    for (const [a, b] of BLOCKS) for (let x = a + 1; x <= b; x += ROW_GAP) for (const y of SEAT_Y) seat(x, y);
+    // 객실 벽 안쪽 선
+    ctx.fillStyle = "#c9ced6"; ctx.fillRect(-1, -0.35, L + 1.5, 0.35); ctx.fillRect(-1, W, L + 1.5, 0.35);
+    ctx.fillStyle = "#6c7381"; ctx.fillRect(-1.2, 0, 0.4, W); ctx.fillRect(L + 0.4, 0, 0.4, W); // 조종실 문 쪽·뒤 벽
+    // 조명: 충돌 뒤에는 일반 조명이 꺼지고 비상등만
+    if (dark > 0) {
+      ctx.fillStyle = `rgba(4,7,14,${0.3 * dark})`; ctx.fillRect(-1, 0, L + 1.5, W);
+      // 바닥 유도등 (통로를 따라)
+      for (const ay of AISLES) for (let x = 1.5; x < L - 1; x += 2.6) {
+        const near = EXIT_X.some((ex) => Math.abs(x - ex) < 2);
+        ctx.fillStyle = near ? `rgba(90,230,140,${0.85 * dark})` : `rgba(255,232,170,${0.75 * dark})`;
+        ctx.fillRect(x - 0.18, ay - 1.0, 0.36, 0.22); ctx.fillRect(x - 0.18, ay + 0.78, 0.36, 0.22);
+      }
+    }
+  }
+  function seat(x, y) {
+    // 좌석은 기수(-x)를 본다: 앞쪽이 방석, 뒤쪽이 등받이
+    ctx.fillStyle = "#1c2a45"; ctx.fillRect(x - 0.85, y - 0.86, 1.75, 1.72);           // 그림자 틀
+    ctx.fillStyle = "#3a5687"; ctx.fillRect(x - 0.8, y - 0.78, 1.2, 1.56);              // 방석
+    ctx.fillStyle = "#2a4069"; ctx.fillRect(x + 0.4, y - 0.8, 0.5, 1.6);               // 등받이
+    ctx.fillStyle = "#dfe3ea"; ctx.fillRect(x + 0.55, y - 0.42, 0.3, 0.84);            // 머리받이 커버
+    ctx.fillStyle = "#16223a"; ctx.fillRect(x - 0.8, y - 0.86, 1.65, 0.12); ctx.fillRect(x - 0.8, y + 0.74, 1.65, 0.12); // 팔걸이
+  }
+
+  // ---- 사람 ----
+  const CLOTH = ["#5b6b8c", "#8c5b5b", "#4f7a6a", "#7a6a4f", "#3e4a5e", "#9a8a7a", "#6a5a7a", "#2f3a4a", "#a07050", "#506080", "#7f8890", "#b08a6a", "#c2b8a3", "#3d5f4b"];
+  const HAIR = ["#1d1a18", "#2b2420", "#3a2c22", "#5a4330", "#151515", "#8a8580", "#6b4a2c", "#c9b48a", "#2a2a2a"];
+  // 위에서 본 사람: 어깨(타원) + 머리. ang은 바라보는 방향(모형 좌표). arms: 0 없음, 1 걷기, 2 양팔 벌려 막기, 3 한 팔로 방향 가리키기
+  function person(x, y, ang, cloth, hair, opt = {}) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    const sc = (opt.scale || 1) * 1.22; ctx.scale(sc, sc);
+    const sw = opt.walk ? Math.sin(opt.walk) : 0;
+    ctx.globalAlpha = opt.alpha == null ? 1 : opt.alpha;
+    // 그림자
+    ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.beginPath(); ctx.ellipse(-0.08, 0.1, 0.5, 0.78, 0, 0, Math.PI * 2); ctx.fill();
+    // 팔
+    ctx.fillStyle = cloth;
+    if (opt.arms === 1) { for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(0.18 * sw * sd, sd * 0.62, 0.32, 0.15, 0, 0, Math.PI * 2); ctx.fill(); } }
+    if (opt.arms === 2) { for (const sd of [-1, 1]) { ctx.fillRect(-0.1, sd > 0 ? 0.45 : -1.45, 0.24, 1.0); } }
+    if (opt.arms === 3) { ctx.save(); ctx.rotate(-0.5); ctx.fillRect(0, 0.42, 1.25, 0.22); ctx.restore(); }
+    // 몸통(어깨)
+    ctx.beginPath(); ctx.ellipse(0, 0, 0.4, 0.68, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = opt.crew ? "rgba(214,178,92,0.95)" : "rgba(0,0,0,0.35)"; ctx.lineWidth = opt.crew ? 0.12 : 0.06; ctx.stroke();
+    if (opt.crew) { // 승무원: 흰 블라우스 깃과 스카프
+      ctx.fillStyle = "#f2f2f2"; ctx.beginPath(); ctx.moveTo(0.12, -0.2); ctx.lineTo(0.38, 0); ctx.lineTo(0.12, 0.2); ctx.fill();
+      ctx.fillStyle = "#c9a24a"; ctx.fillRect(0.18, -0.06, 0.16, 0.12);
+    }
+    // 머리
+    ctx.fillStyle = hair; ctx.beginPath(); ctx.arc(0.04, 0, 0.33, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.10)"; ctx.beginPath(); ctx.arc(0.1, -0.08, 0.14, 0, Math.PI * 2); ctx.fill();
+    if (opt.crew) { ctx.fillStyle = hair; ctx.beginPath(); ctx.arc(-0.3, 0, 0.15, 0, Math.PI * 2); ctx.fill(); } // 쪽진 머리
+    else { ctx.fillStyle = "#d9b48f"; ctx.beginPath(); ctx.arc(0.3, 0, 0.09, 0, Math.PI * 2); ctx.fill(); } // 코·이마 끝
+    ctx.restore();
+  }
+
+  // 출구 슬라이드: 문에서 바깥으로 약간 뒤쪽(+x)을 향해 펼쳐진다
+  const SLIDE_LEN = 12;
+  function slideFrame(e) {
+    const out = e.side === "L" ? -1 : 1;
+    const bx = e.x, by = e.side === "L" ? -SKIN : W + SKIN;
+    const dx = 0.3, dy = out, n = Math.hypot(dx, dy);
+    return { bx, by, ux: dx / n, uy: dy / n, out };
+  }
+  function drawSlide(e, prog) {
+    const f = slideFrame(e);
+    const len = SLIDE_LEN * prog;
+    if (len < 0.3) return;
+    ctx.save(); ctx.translate(f.bx, f.by); ctx.rotate(Math.atan2(f.uy, f.ux));
+    // 그림자
+    ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.beginPath(); ctx.moveTo(0.6, -1.4); ctx.lineTo(len + 0.9, -2.1); ctx.lineTo(len + 0.9, 2.3); ctx.lineTo(0.6, 1.9); ctx.fill();
+    // 몸체 (가장자리 튜브 + 미끄럼 면)
+    const torn = e.hazard === "debris";
+    ctx.fillStyle = torn ? "#c98a2e" : "#e8b92f";
+    ctx.beginPath(); ctx.moveTo(0, -1.75); ctx.lineTo(len, -2.15); ctx.quadraticCurveTo(len + 0.9, 0, len, 2.15); ctx.lineTo(0, 1.75); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = torn ? "#d9a254" : "#f4d675";
+    ctx.beginPath(); ctx.moveTo(0, -1.15); ctx.lineTo(len - 0.4, -1.5); ctx.lineTo(len - 0.4, 1.5); ctx.lineTo(0, 1.15); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(140,100,20,0.55)"; ctx.lineWidth = 0.1;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len - 0.5, 0); ctx.stroke();               // 레인 구분선
+    for (let k = 1.5; k < len - 0.5; k += 1.6) { ctx.beginPath(); ctx.moveTo(k, -1.9); ctx.lineTo(k, -1.25); ctx.moveTo(k, 1.25); ctx.lineTo(k, 1.9); ctx.stroke(); } // 튜브 마디
+    if (torn && prog >= 1) { ctx.strokeStyle = "#5a3a10"; ctx.lineWidth = 0.18; ctx.beginPath(); ctx.moveTo(len * 0.55, -1.6); ctx.lineTo(len * 0.62, -0.6); ctx.lineTo(len * 0.58, 0.3); ctx.stroke(); }
+    ctx.restore();
+  }
+  // 문: 닫힘이면 외피 안의 문짝, 열리면 바깥으로 밀려 나와 앞쪽으로 붙는다
+  function drawDoor(e, t) {
+    const out = e.side === "L" ? -1 : 1, base = e.side === "L" ? 0 : W;
+    const openK = e.state === "closed" || e.state === "blocked" && !e.openedAt ? 0
+      : e.hazard === "jammed" ? Math.min(0.12, (clock - (e.openedAt || clock)) * 0.1)
+      : Math.min(1, (clock - (e.openedAt || clock)) / 1.2);
+    // 문틀 (외피에 난 구멍)
+    ctx.fillStyle = openK > 0.05 ? "#0d1118" : "#d5dae1";
+    ctx.fillRect(e.x - 1.6, base + (out < 0 ? -SKIN : 0), 3.2, SKIN);
+    ctx.strokeStyle = "rgba(40,50,64,0.8)"; ctx.lineWidth = 0.12; ctx.strokeRect(e.x - 1.6, base + (out < 0 ? -SKIN : 0), 3.2, SKIN);
+    // 문짝
+    const px = e.x - 1.6 - openK * 3.5, py = base + out * (SKIN * 0.5 + openK * 0.9);
+    ctx.save(); ctx.translate(px + 1.6, py); ctx.rotate(openK * 0.08 * -out);
+    ctx.fillStyle = "#e9ecf0"; ctx.fillRect(-1.6, -0.45, 3.2, 0.9);
+    ctx.strokeStyle = "#4a5566"; ctx.lineWidth = 0.1; ctx.strokeRect(-1.6, -0.45, 3.2, 0.9);
+    ctx.fillStyle = "#303846"; ctx.fillRect(-0.2, -0.12, 0.8, 0.24); // 손잡이
+    ctx.restore();
+    if (e.hazard === "jammed" && (e.state === "failed" || (e.state === "blocked" && e.failedAt))) { // 찌그러진 문
+      ctx.strokeStyle = "#5a2020"; ctx.lineWidth = 0.14; ctx.beginPath();
+      ctx.moveTo(e.x - 1.4, base + out * 0.2); ctx.lineTo(e.x - 0.4, base + out * 0.9); ctx.lineTo(e.x + 0.3, base + out * 0.3); ctx.lineTo(e.x + 1.3, base + out * 1.0); ctx.stroke();
+    }
+    // 출구 상태등 (객실 안쪽 벽)
+    const blink = Math.floor(t * 3.3) % 2;
+    const col = { closed: "#8794ab", opening: blink ? "#ffd21f" : "#8a7210", open: "#50d278", blocked: "#eb463c", failed: blink ? "#ff8a3d" : "#eb463c" }[e.state];
+    const ly = base - out * 0.45;
+    if (e.state !== "closed") { ctx.globalAlpha = 0.28; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(e.x, ly, 1.7, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.fillStyle = col; ctx.fillRect(e.x - 1.5, ly - 0.22, 3.0, 0.44);
+  }
+  // 기내로 팽창한 슬라이드: 문 안쪽을 막은 노란 덩어리
+  function drawSlideIn(e, prog) {
+    const out = e.side === "L" ? -1 : 1, base = e.side === "L" ? 0 : W;
+    const r = 3.3 * prog;
+    ctx.save(); ctx.translate(e.x, base - out * (r * 0.75));
+    ctx.fillStyle = "#e0a72c"; ctx.beginPath(); ctx.ellipse(0, 0, r * 1.05, r * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#f2c957";
+    for (const [a, b, rr] of [[-0.8, -0.5, 0.55], [0.7, 0.3, 0.5], [-0.2, 0.6, 0.45], [0.5, -0.6, 0.4]]) { ctx.beginPath(); ctx.ellipse(a * r, b * r, rr * r, rr * r * 0.7, a, 0, Math.PI * 2); ctx.fill(); }
+    ctx.strokeStyle = "rgba(120,80,10,0.6)"; ctx.lineWidth = 0.12; ctx.beginPath(); ctx.ellipse(0, 0, r * 1.05, r * 0.9, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  // 바깥 위험: 불길·검은 연기, 잔해
+  function drawHazard(e, t) {
+    const f = slideFrame(e);
+    const cx = e.x + 1.5, cy = f.by + f.out * 6.5;
+    if (e.hazard === "fire") {
+      // 연료 웅덩이 빛
+      const g = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, 9);
+      g.addColorStop(0, "rgba(255,150,40,0.55)"); g.addColorStop(1, "rgba(255,90,20,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
+      // 불꽃
+      for (let k = 0; k < 14; k++) {
+        const a = hash(k + e.x) * Math.PI * 2, rr = hash(k * 3.1 + e.x) * 4.2;
+        const fx = cx + Math.cos(a) * rr + Math.sin(t * 6 + k) * 0.5, fy = cy + Math.sin(a) * rr * 0.8 + Math.cos(t * 5 + k * 2) * 0.5;
+        const size = 1.2 + hash(k + 9) * 1.6 + Math.sin(t * 9 + k) * 0.35;
+        const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, size);
+        fg.addColorStop(0, "rgba(255,245,200,0.95)"); fg.addColorStop(0.35, "rgba(255,170,40,0.85)"); fg.addColorStop(1, "rgba(220,50,10,0)");
+        ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(fx, fy, size, 0, Math.PI * 2); ctx.fill();
+      }
+      // 검은 연기 (바람 따라 뒤쪽 바깥으로)
+      for (let k = 0; k < 12; k++) {
+        const u = ((t * 0.18 + k / 12) % 1);
+        const px = cx + u * 26 + Math.sin(k * 1.7 + t * 0.6) * 1.5, py = cy + f.out * (u * 9) + Math.cos(k * 2.3) * 1.5;
+        const r = 2.4 + u * 7;
+        ctx.globalAlpha = 0.75 * (1 - u);
+        ctx.drawImage(PUFF_DARK, px - r, py - r, r * 2, r * 2);
+      }
+      ctx.globalAlpha = 1;
+    } else if (e.hazard === "debris") {
+      for (let k = 0; k < 11; k++) {
+        const px = cx - 3 + hash(k * 7 + e.x) * 9, py = cy - 3.5 + hash(k * 13 + e.x) * 7, r = 0.6 + hash(k * 5) * 1.4, a = hash(k * 3) * 6;
+        ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+        ctx.fillStyle = k % 4 === 0 ? "#c9b26a" : k % 3 ? "#9aa1ab" : "#6d737c";
+        ctx.beginPath(); ctx.moveTo(-r, -r * 0.4); ctx.lineTo(r * 0.8, -r * 0.7); ctx.lineTo(r, r * 0.3); ctx.lineTo(-r * 0.3, r * 0.6); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "rgba(20,20,25,0.6)"; ctx.lineWidth = 0.1; ctx.stroke(); ctx.restore();
+      }
+    }
+  }
+  // 객실 연기: 불이 난 쪽 출구 근처가 더 짙다
+  const SMOKE_PUFFS = Array.from({ length: 46 }, (_, i) => ({ x: hash(i * 3.3) * L, y: hash(i * 7.7) * W, r: 5 + hash(i * 1.9) * 5, v: 0.3 + hash(i * 5.1) * 0.6, ph: hash(i) * 6 }));
+  function drawSmoke(t) {
+    if (smoke < 0.02) return;
+    const fires = exits.filter((e) => e.hazard === "fire").map((e) => e.x);
+    ctx.save(); ctx.beginPath(); ctx.rect(-1, 0, L + 1.5, W); ctx.clip();
+    for (const p of SMOKE_PUFFS) {
+      const x = (p.x + t * p.v * 1.6) % (L + 10) - 5, y = p.y + Math.sin(t * 0.3 + p.ph) * 1.5;
+      const near = fires.length ? Math.max(...fires.map((fx) => Math.exp(-Math.abs(x - fx) / 26))) : 0.6;
+      ctx.globalAlpha = Math.min(0.6, smoke * (0.25 + 0.75 * near) * 0.75);
+      const r = p.r * (0.8 + smoke * 0.5);
+      ctx.drawImage(PUFF, x - r, y - r, r * 2, r * 2);
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+    ctx.fillStyle = `rgba(120,122,130,${Math.min(0.3, smoke * 0.32)})`; ctx.fillRect(-1, 0, L + 1.5, W);
+  }
+
+  // 승무원: 출구마다 한 명 (점프싯 → 탈출 때 문 옆)
+  function drawCrew(t) {
+    for (const e of exits) {
+      const inward = e.side === "L" ? 1 : -1, base = e.side === "L" ? 0 : W;
+      let x = e.x + 2.3, y = base + inward * 1.0, ang = 0, arms = 0, walk = 0;
+      if (phase === "evac" || phase === "done") {
+        if (e.state === "blocked") { x = e.x; y = base + inward * 1.6; ang = e.side === "L" ? Math.PI / 2 : -Math.PI / 2; arms = 2; }
+        else if (e.state === "open" || e.state === "opening") { x = e.x + 2.0; y = base + inward * 1.3; ang = Math.PI; arms = 3; }
+        else if (e.state === "failed") { x = e.x + 2.0; y = base + inward * 2.2; ang = Math.PI; arms = 0; }
+        else { x = e.x + 2.0; y = base + inward * 1.2; ang = e.side === "L" ? Math.PI / 2 : -Math.PI / 2; }
+      }
+      if (phase === "check" && e.id === "L1") { x = 8 + (phaseT * 4.5) % 80; y = AISLES[0]; ang = 0; walk = t * 9; arms = 1; } // 점검하며 걷는 사무장
+      person(x, y, ang, "#22345c", "#17130f", { crew: true, arms, walk });
+    }
+  }
+  function drawPax(t) {
+    const blink = Math.floor(t * 3.3) % 2;
+    for (const p of pax) {
+      if (p.state === "out") continue;
+      const dx = p.x - (p.px ?? p.x), dy = p.y - (p.py ?? p.y);
+      const moving = Math.hypot(dx, dy) > 0.0005;
+      if (moving) { p.ang = Math.atan2(dy, dx); p.walk = (p.walk || 0) + Math.hypot(dx, dy) * 4.5; }
+      p.px = p.x; p.py = p.y;
+      const seated = p.state === "seated" || p.state === "wait" || phase === "check" || phase === "brace" || phase === "impact";
+      let ang = seated ? Math.PI : (p.ang ?? Math.PI);
+      if (p.state === "queue") ang = p.exit && p.exit.side === "L" ? -Math.PI / 2 : Math.PI / 2;
+      const braced = (phase === "brace" && ev.brace !== null && BRACE_OPTS[ev.brace].ok) || phase === "impact";
+      // 표시용 고리
+      if (phase === "check" && !p.belted) {
+        ctx.strokeStyle = blink ? "#ff9a3d" : "rgba(255,190,120,0.6)"; ctx.lineWidth = 0.3;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 1.15, 0, Math.PI * 2); ctx.stroke();
+      }
+      if (p.injured) { ctx.fillStyle = "rgba(235,70,60,0.35)"; ctx.beginPath(); ctx.arc(p.x, p.y, 1.0, 0, Math.PI * 2); ctx.fill(); }
+      person(p.x - (seated ? 0.05 : 0), p.y, ang, p.injured ? "#b8443c" : p.cloth, p.hair, { arms: moving && !seated ? 1 : 0, walk: p.walk, scale: braced && seated ? 0.9 : 1 });
+      if (braced && seated) { ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(p.x - 0.75, p.y - 0.5, 0.35, 1.0); } // 앞으로 숙인 자세
+      // 가방
+      if (p.lug && !p.dropped && (phase === "evac") && p.state !== "seated" && p.state !== "wait") {
+        const a = (p.ang ?? 0) + Math.PI / 2, bx = p.x + Math.cos(a) * 0.85, by = p.y + Math.sin(a) * 0.85;
+        ctx.save(); ctx.translate(bx, by); ctx.rotate(p.ang ?? 0);
+        ctx.fillStyle = "#6b4a2a"; ctx.fillRect(-0.45, -0.3, 0.9, 0.6); ctx.strokeStyle = "#ffd21f"; ctx.lineWidth = 0.12; ctx.strokeRect(-0.45, -0.3, 0.9, 0.6);
+        ctx.restore();
+      }
+    }
+  }
+  // 슬라이드를 타고 내려가 멀리 걸어가는 승객
+  function drawEscapees() {
+    for (const p of pax) {
+      if (p.state !== "out" || p.outAt == null) continue;
+      const u = clock - p.outAt;
+      if (u > 5) continue;
+      const f = slideFrame(p.outExit);
+      const lane = p.lane * 0.7, qx = -f.uy, qy = f.ux;
+      if (u < 1.3) { // 앉은 자세로 미끄러짐
+        const d = 0.5 + (u / 1.3) * (SLIDE_LEN - 1);
+        person(f.bx + f.ux * d + qx * lane, f.by + f.uy * d + qy * lane, Math.atan2(f.uy, f.ux), p.injured ? "#b8443c" : p.cloth, p.hair, { arms: 0, scale: 0.92 });
+      } else { // 슬라이드 끝에서 멀리 걸어감
+        const k = u - 1.3, d = SLIDE_LEN + 0.8;
+        const x = f.bx + f.ux * d + k * 2.2, y = f.by + f.uy * d + f.out * k * 1.6 + p.lane * 1.2;
+        person(x, y, Math.atan2(f.out * 1.6, 2.2), p.injured ? "#b8443c" : p.cloth, p.hair, { arms: 1, walk: k * 9, alpha: Math.max(0, 1 - (k - 2.4) / 1.3) });
+      }
+    }
+  }
 
   function draw() {
     const { dpr, w, h } = view;
+    const t = now();
+    sh = shake > 0 ? (Math.random() - 0.5) * shake * 10 : 0;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
+    drawGround();
     modelTransform();
-    // 동체
-    ctx.fillStyle = "#1a2846"; ctx.strokeStyle = "#3a5080"; ctx.lineWidth = 0.4;
-    ctx.beginPath();
-    ctx.moveTo(-1, 0); ctx.lineTo(L, 0); ctx.quadraticCurveTo(L + 10, 2, L + 14, W / 2 - 1); ctx.lineTo(L + 14, W / 2 + 1); ctx.quadraticCurveTo(L + 10, W - 2, L, W);
-    ctx.lineTo(-1, W); ctx.bezierCurveTo(-8, W, -12, W * 0.7, -13, W / 2); ctx.bezierCurveTo(-12, W * 0.3, -8, 0, -1, 0);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    // 조종실
-    ctx.fillStyle = "#24365c"; ctx.fillRect(-9, 7, 6, W - 14);
-    // 통로
-    ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1.6;
-    for (const ay of AISLES) { ctx.beginPath(); ctx.moveTo(2, ay); ctx.lineTo(L - 2, ay); ctx.stroke(); }
-    for (const x of EXIT_X) { ctx.beginPath(); ctx.moveTo(x, 0.5); ctx.lineTo(x, W - 0.5); ctx.stroke(); }
-    // 좌석
-    ctx.fillStyle = "rgba(255,255,255,0.10)";
-    for (const [a, b] of BLOCKS) for (let x = a + 1; x <= b; x += ROW_GAP) for (const y of SEAT_Y) ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6);
-    // 연기
-    if (smoke > 0.02) { ctx.fillStyle = `rgba(150,150,160,${Math.min(0.55, smoke * 0.6)})`; ctx.fillRect(-1, 0, L + 1, W); }
-    // 출구
-    const blink = Math.floor(performance.now() / 300) % 2;
+    // 출구 밖 위험 (확인했거나 열린 출구만): 바닥에 있으므로 기체보다 먼저
+    for (const e of exits) if ((e.assessed || e.state === "open") && e.hazard === "debris") drawHazard(e, t);
+    drawAirframe();
+    const dark = phase === "impact" ? (Math.random() < 0.5 ? 1 : 0.3) : ["stopped", "evac", "done"].includes(phase) ? 1 : 0;
+    drawCabin(dark);
+    // 슬라이드·문
     for (const e of exits) {
-      const y0 = e.side === "L" ? -0.6 : W - 0.6;
-      const col = { closed: "#7d8aa3", opening: blink ? "#ffd21f" : "#a08310", open: "#50d278", blocked: "#eb463c", failed: blink ? "#ff8a3d" : "#eb463c" }[e.state];
-      ctx.fillStyle = col; ctx.fillRect(e.x - 1.6, y0, 3.2, 1.2);
-      const out = e.side === "L" ? -1 : 1; const base = e.side === "L" ? 0 : W;
-      if (e.state === "open") { // 슬라이드
-        ctx.fillStyle = e.hazard === "debris" ? "rgba(255,138,61,0.55)" : "rgba(255,210,31,0.55)";
-        ctx.beginPath(); ctx.moveTo(e.x - 1.6, base); ctx.lineTo(e.x + 1.6, base); ctx.lineTo(e.x + 2.6, base + out * 9); ctx.lineTo(e.x - 2.6, base + out * 9); ctx.closePath(); ctx.fill();
+      if (e.state === "open" || (e.state === "opening" && e.hazard !== "jammed" && e.hazard !== "slideIn")) {
+        const prog = e.state === "open" ? 1 : Math.max(0, Math.min(1, (clock - e.openedAt - 1.0) / 4.8));
+        drawSlide(e, prog);
       }
-      if (e.state === "failed" && e.hazard === "slideIn") {
-        ctx.fillStyle = "rgba(255,138,61,0.7)"; ctx.beginPath(); ctx.ellipse(e.x, base - out * 2.6, 3, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+      drawDoor(e, t);
+      if (e.hazard === "slideIn" && (e.state === "failed" || (e.state === "opening" && clock - e.openedAt > 1.2) || (e.state === "blocked" && e.failedAt))) {
+        const prog = e.state === "opening" ? Math.min(1, (clock - e.openedAt - 1.2) / 3.5) : 1;
+        drawSlideIn(e, prog);
       }
-      // 확인된 외부 위험
-      if ((e.assessed || e.state === "open") && (e.hazard === "fire" || e.hazard === "debris")) {
-        const cy = base + out * 5;
-        if (e.hazard === "fire") {
-          for (let k = 0; k < 6; k++) { ctx.fillStyle = k % 2 ? "rgba(255,90,40,0.75)" : "rgba(255,190,40,0.7)"; ctx.beginPath(); ctx.arc(e.x + Math.sin(performance.now() / 180 + k) * 2.2, cy + Math.cos(performance.now() / 230 + k * 2) * 1.6, 1.4 + (k % 3) * 0.4, 0, Math.PI * 2); ctx.fill(); }
-        } else {
-          ctx.fillStyle = "#8b8f99";
-          for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.moveTo(e.x - 3 + k * 1.5, cy - 1); ctx.lineTo(e.x - 2.2 + k * 1.5, cy + 1.6); ctx.lineTo(e.x - 3.6 + k * 1.5, cy + 1.2); ctx.closePath(); ctx.fill(); }
-        }
-      }
-      if (e.state === "blocked") {
-        ctx.strokeStyle = "#eb463c"; ctx.lineWidth = 0.6;
-        const yy = e.side === "L" ? 2.2 : W - 2.2;
-        ctx.beginPath(); ctx.moveTo(e.x - 1.4, yy - 1.4); ctx.lineTo(e.x + 1.4, yy + 1.4); ctx.moveTo(e.x + 1.4, yy - 1.4); ctx.lineTo(e.x - 1.4, yy + 1.4); ctx.stroke();
+      if (e.state === "blocked") { // 차단 표시: 문 앞 빨간 띠
+        const base = e.side === "L" ? 0 : W, inward = e.side === "L" ? 1 : -1;
+        ctx.strokeStyle = "rgba(235,70,60,0.9)"; ctx.lineWidth = 0.32; ctx.setLineDash([0.7, 0.5]);
+        ctx.beginPath(); ctx.moveTo(e.x - 1.8, base + inward * 2.9); ctx.lineTo(e.x + 1.8, base + inward * 2.9); ctx.stroke(); ctx.setLineDash([]);
       }
     }
-    // 승객
-    for (const p of pax) {
-      if (p.state === "out") continue;
-      let c = "#cfe0ff";
-      if (phase === "check" && !p.belted) c = blink ? "#ff9a3d" : "#ffbe7a";
-      else if (p.injured) c = "#eb463c";
-      else if (p.state === "move" || p.state === "queue") c = "#ffffff";
-      ctx.fillStyle = c;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 0.62, 0, Math.PI * 2); ctx.fill();
-      if (p.lug && !p.dropped && phase === "evac") { ctx.strokeStyle = "#ffd21f"; ctx.lineWidth = 0.28; ctx.stroke(); }
-    }
+    drawEscapees();
+    drawPax(t);
+    drawCrew(t);
+    drawSmoke(t);
+    for (const e of exits) if ((e.assessed || e.state === "open") && e.hazard === "fire") drawHazard(e, t);
     // 화면 좌표 글자 (출구 이름)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.font = "700 12px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = "800 12px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     for (const e of exits) {
-      const [sx, sy] = toScreen(e.x, e.side === "L" ? -3.2 - (view.vertical ? 1.2 : 0) : W + 3.2 + (view.vertical ? 1.2 : 0));
-      ctx.fillStyle = e.state === "closed" ? (e.assessed ? "#cfd6e4" : "#9aa6bb") : "#fff";
-      const tag = e.id + (e.assessed && e.state === "closed" ? (e.hazard === "fire" || e.hazard === "debris" ? " ⚠" : " ✓") : "");
-      ctx.fillText(tag, sx, sy);
+      const off = view.vertical ? 4.6 : 4.2;
+      const [sx, sy] = toScreen(e.x - (view.vertical ? 0 : 0), e.side === "L" ? -off : W + off);
+      const bad = e.assessed && (e.hazard === "fire" || e.hazard === "debris");
+      const tag = e.id + (e.assessed && e.state === "closed" ? (bad ? " ⚠" : " ✓") : "");
+      const tw = ctx.measureText(tag).width + 12;
+      ctx.fillStyle = bad ? "rgba(120,20,15,0.85)" : e.state === "open" ? "rgba(20,90,45,0.85)" : e.state === "blocked" || e.state === "failed" ? "rgba(120,20,15,0.85)" : "rgba(10,18,34,0.78)";
+      roundRect(sx - tw / 2, sy - 10, tw, 20, 10); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.fillText(tag, sx + sh, sy);
     }
-    const [nx, ny] = toScreen(-10, W / 2);
-    ctx.fillStyle = "#9aa6bb"; ctx.font = "600 11px system-ui, sans-serif"; ctx.fillText("조종실", nx, ny);
+    const [nx, ny] = toScreen(-6, W / 2);
+    ctx.fillStyle = "rgba(30,38,52,0.85)"; ctx.font = "700 11px system-ui, sans-serif"; ctx.fillText("조종실", nx + sh, ny);
     if (flash > 0) { ctx.fillStyle = `rgba(255,240,220,${flash * 0.6})`; ctx.fillRect(0, 0, w, h); }
+    if (popExit) drawWindowView(popExit, t);
+  }
+  function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+  // 출구 확인 창: 문 창(뷰포트)으로 본 바깥
+  function drawWindowView(e, t) {
+    const c = $("seView"); if (!c) return;
+    const g = c.getContext("2d"), W2 = c.width, H2 = c.height;
+    // 객실 벽
+    const wall = g.createLinearGradient(0, 0, 0, H2); wall.addColorStop(0, "#d9d6cf"); wall.addColorStop(1, "#b9b5ad");
+    g.fillStyle = wall; g.fillRect(0, 0, W2, H2);
+    g.fillStyle = "rgba(0,0,0,0.06)"; for (let x = 0; x < W2; x += 6) g.fillRect(x, 0, 1, H2);
+    // 문 테두리와 손잡이 표시
+    g.strokeStyle = "#8f8a80"; g.lineWidth = 3; g.strokeRect(W2 * 0.18, 10, W2 * 0.64, H2 - 20);
+    g.fillStyle = "#e8c23a"; g.fillRect(W2 * 0.72, H2 * 0.55, 34, 12); g.fillStyle = "#333"; g.font = "700 10px system-ui"; g.fillText("ARMED", W2 * 0.72 + 3, H2 * 0.55 + 10);
+    // 창
+    const cx = W2 / 2, cy = H2 * 0.42, rw = 64, rh = 82;
+    g.save(); g.beginPath(); g.ellipse(cx, cy, rw, rh, 0, 0, Math.PI * 2); g.clip();
+    if (!e.assessed) {
+      g.fillStyle = "#e9e6df"; g.fillRect(cx - rw, cy - rh, rw * 2, rh * 2); // 내려진 창 가리개
+      g.fillStyle = "rgba(0,0,0,0.12)"; for (let y = cy - rh; y < cy + rh; y += 10) g.fillRect(cx - rw, y, rw * 2, 2);
+    } else {
+      // 하늘과 지면
+      const sky = g.createLinearGradient(0, cy - rh, 0, cy); sky.addColorStop(0, "#7d8fa6"); sky.addColorStop(1, "#b7c2cf");
+      g.fillStyle = sky; g.fillRect(cx - rw, cy - rh, rw * 2, rh);
+      g.fillStyle = "#4a4f56"; g.fillRect(cx - rw, cy, rw * 2, rh);
+      g.fillStyle = "#56704f"; g.fillRect(cx - rw, cy - 4, rw * 2, 8);
+      g.fillStyle = "rgba(230,230,230,0.7)"; g.fillRect(cx - rw, cy + rh * 0.55, rw * 2, 4);
+      if (e.hazard === "fire") {
+        for (let k = 0; k < 9; k++) {
+          const u = (t * 0.25 + k / 9) % 1, sx = cx - rw + hash(k) * rw * 2, sy = cy - u * rh * 1.2, r = 20 + u * 40;
+          g.globalAlpha = 0.85 * (1 - u * 0.6); g.drawImage(PUFF_DARK, sx - r, sy - r, r * 2, r * 2);
+        }
+        g.globalAlpha = 1;
+        for (let k = 0; k < 16; k++) {
+          const fx = cx - rw + (k / 15) * rw * 2, fh = 30 + hash(k * 2) * 50 + Math.sin(t * 8 + k) * 10;
+          const fg = g.createLinearGradient(0, cy + rh * 0.5, 0, cy + rh * 0.5 - fh);
+          fg.addColorStop(0, "rgba(255,240,180,0.95)"); fg.addColorStop(0.4, "rgba(255,150,30,0.9)"); fg.addColorStop(1, "rgba(200,40,10,0)");
+          g.fillStyle = fg; g.beginPath(); g.moveTo(fx - 12, cy + rh); g.quadraticCurveTo(fx + Math.sin(t * 7 + k) * 8, cy + rh * 0.5 - fh, fx + 12, cy + rh); g.fill();
+        }
+      } else if (e.hazard === "debris") {
+        for (let k = 0; k < 9; k++) {
+          const px = cx - rw + hash(k * 3) * rw * 2, py = cy + 10 + hash(k * 5) * rh * 0.8, r = 8 + hash(k * 7) * 16;
+          g.save(); g.translate(px, py); g.rotate(hash(k) * 6);
+          g.fillStyle = k % 3 ? "#a3aab3" : "#6f757e"; g.beginPath(); g.moveTo(-r, -r * 0.3); g.lineTo(r * 0.7, -r * 0.6); g.lineTo(r, r * 0.4); g.lineTo(-r * 0.4, r * 0.5); g.closePath(); g.fill();
+          g.strokeStyle = "#2b2d31"; g.lineWidth = 1.5; g.stroke(); g.restore();
+        }
+      }
+    }
+    g.restore();
+    // 창틀
+    g.lineWidth = 9; g.strokeStyle = "#efece6"; g.beginPath(); g.ellipse(cx, cy, rw + 4, rh + 4, 0, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 1.5; g.strokeStyle = "#9a958b"; g.beginPath(); g.ellipse(cx, cy, rw + 9, rh + 9, 0, 0, Math.PI * 2); g.stroke();
+    if (e.assessed && e.hazard === "jammed") { // 충격으로 찌그러진 벽
+      g.strokeStyle = "#5c5146"; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(W2 * 0.2, H2 * 0.8); g.lineTo(W2 * 0.3, H2 * 0.7); g.lineTo(W2 * 0.27, H2 * 0.6); g.lineTo(W2 * 0.36, H2 * 0.48); g.stroke();
+      g.beginPath(); g.moveTo(W2 * 0.8, H2 * 0.15); g.lineTo(W2 * 0.73, H2 * 0.28); g.lineTo(W2 * 0.77, H2 * 0.36); g.stroke();
+    }
+    if (!e.assessed) { g.fillStyle = "#555"; g.font = "700 14px system-ui"; g.textAlign = "center"; g.fillText("창밖 확인 전", cx, cy + rh + 22); g.textAlign = "start"; }
   }
 
   // 터치

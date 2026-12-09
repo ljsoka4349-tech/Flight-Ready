@@ -23,7 +23,7 @@
 
     <h2 class="h2">직접 지휘해 보기</h2>
     <button class="sim-card" data-open-sim>
-      <div class="sim-card-art" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+      <div class="sim-card-art" aria-hidden="true"><img src="media/sim_card.jpg" alt=""></div>
       <div class="body">
         <div class="no">비상탈출 시뮬레이션</div>
         <div class="t">객실 책임 승무원이 되어 140명을 탈출시키세요</div>
@@ -46,10 +46,10 @@
         <div id="simBanner" class="sim-banner hidden"></div>
         <div id="simActions" class="sim-actions"></div>
         <div id="simStats" class="sim-stats"></div>
-        <canvas id="simCanvas" aria-label="객실 평면도. 출구를 눌러 확인하고 조작합니다."></canvas>
+        <canvas id="simCanvas" aria-label="위에서 내려다본 기체와 객실. 출구를 눌러 확인하고 조작합니다."></canvas>
         <div class="sim-legend muted small">
-          <span><i style="background:#cfe0ff"></i>착석</span><span><i style="background:#fff"></i>이동</span><span><i style="background:#eb463c"></i>부상</span><span><i class="ring"></i>짐 챙김</span>
-          <span><i class="sq" style="background:#50d278"></i>개방</span><span><i class="sq" style="background:#eb463c"></i>차단</span>
+          <span><i class="ring" style="border-color:#ff9a3d;background:transparent"></i>벨트 미착용</span><span><i style="background:#b8443c"></i>부상</span><span><i class="sq" style="background:#6b4a2a;outline:2px solid #ffd21f"></i>짐을 든 승객</span><span><i style="background:#1d2b4f;outline:2px solid #c9a24a"></i>승무원</span>
+          <span><i class="sq" style="background:#50d278"></i>개방</span><span><i class="sq" style="background:#ffd21f"></i>슬라이드 팽창 중</span><span><i class="sq" style="background:#eb463c"></i>차단·고장</span>
         </div>
       </div>
       <aside class="sim-panel">
@@ -66,6 +66,7 @@
     <div class="sheet">
       <div class="q-head"><span class="pill yel">출구</span><span class="muted" id="seState"></span></div>
       <h2 id="seTitle" class="q-title"></h2>
+      <canvas id="seView" class="se-view" width="560" height="260" aria-hidden="true"></canvas>
       <div id="seLook" class="se-look"></div>
       <div id="seActions" class="options"></div>
       <p id="seNote" class="muted small"></p>
