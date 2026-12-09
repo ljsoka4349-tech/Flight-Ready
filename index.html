@@ -10,25 +10,36 @@
 <body>
   <!-- 홈: 사고사례 목록 -->
   <section id="home" class="screen">
-    <header class="top">
-      <div class="brand">FLIGHT<span>READY</span></div>
+    <header class="top home-top">
+      <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0v5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z"/></svg>FLIGHT<span>READY</span></div>
       <div class="top-actions">
         <a href="guide.html" class="icon-btn">설명서</a>
         <button id="settingsBtn" class="icon-btn" aria-label="설정">설정</button>
       </div>
     </header>
-    <h1 class="h1">객실 사고사례 훈련</h1>
-    <p class="muted">영상을 보다가 멈추는 지점에서 직접 판단해 보세요.</p>
+
+    <div class="hero">
+      <img class="hero-bg" src="media/hero.jpg" alt="">
+      <div class="hero-in">
+        <div class="kicker">CABIN SAFETY TRAINING</div>
+        <h1 class="hero-t">객실 사고사례 훈련</h1>
+        <p class="hero-s">실제 사고를 재연한 영상을 보다가, 멈추는 순간 승무원으로서 직접 판단해 보세요.</p>
+        <div class="hero-stats"><span><b id="heroCases">3</b>사고사례</span><span><b>1</b>탈출 지휘 시뮬레이션</span><span><b>AI</b>교관</span></div>
+      </div>
+    </div>
+
+    <div class="sec-head"><h2 class="h2">사고사례</h2><span class="muted small">탑승권을 눌러 시작하세요</span></div>
     <div id="caseList" class="case-list"></div>
 
-    <h2 class="h2">직접 지휘해 보기</h2>
+    <div class="sec-head"><h2 class="h2">직접 지휘해 보기</h2><span class="muted small">비상탈출 시뮬레이션</span></div>
     <button class="sim-card" data-open-sim>
-      <div class="sim-card-art" aria-hidden="true"><img src="media/sim_card.jpg" alt=""></div>
-      <div class="body">
-        <div class="no">비상탈출 시뮬레이션</div>
-        <div class="t">객실 책임 승무원이 되어 140명을 탈출시키세요</div>
-        <div class="muted">벨트 점검 → 충격 대비 → 출구 판단 → 탈출 지휘. 판단마다 결과가 달라집니다.</div>
-        <div class="meta"><span class="pill">시나리오 3종 + 무작위</span><span class="pill">약 3분</span><span class="pill">AI 교관 해설</span></div>
+      <img class="sim-card-img" src="media/sim_card.jpg" alt="">
+      <div class="sim-card-in">
+        <div class="kicker">EVACUATION COMMAND</div>
+        <div class="t">객실 책임 승무원이 되어<br>140명을 탈출시키세요</div>
+        <div class="d">벨트 점검 → 충격 대비 → 8개 출구 동시 판단 → 탈출 지휘. 판단마다 결과가 달라집니다.</div>
+        <div class="meta"><span class="pill">시나리오 3종 + 무작위</span><span class="pill">약 3분</span><span class="pill">교관 해설</span></div>
+        <span class="cta">지휘 시작하기 →</span>
       </div>
     </button>
   </section>
@@ -46,6 +57,7 @@
         <div id="simBanner" class="sim-banner hidden"></div>
         <div id="simActions" class="sim-actions"></div>
         <div id="simStats" class="sim-stats"></div>
+        <div id="simDoors" class="sim-doors hidden"></div>
         <canvas id="simCanvas" aria-label="위에서 내려다본 기체와 객실. 출구를 눌러 확인하고 조작합니다."></canvas>
         <div class="sim-legend muted small">
           <span><i class="ring" style="border-color:#ff9a3d;background:transparent"></i>벨트 미착용</span><span><i style="background:#b8443c"></i>부상</span><span><i class="sq" style="background:#6b4a2a;outline:2px solid #ffd21f"></i>짐을 든 승객</span><span><i style="background:#1d2b4f;outline:2px solid #c9a24a"></i>승무원</span>

@@ -5,6 +5,9 @@
   --text: #f2f5fa;
   --muted: #9aa6bb;
   --yel: #ffd21f;
+  --gold: #d9b45a;
+  --gold2: #f0d595;
+  --navy: #0d1d3a;
   --red: #eb463c;
   --grn: #50d278;
   --radius: 16px;
@@ -36,17 +39,6 @@ a.icon-btn { color: var(--text); text-decoration: none; }
 .h2 { font-size: 20px; margin: 32px 0 12px; font-weight: 800; }
 
 /* 사례 목록 */
-.case-list { display: grid; gap: 16px; margin-top: 20px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-.case {
-  display: grid; grid-template-rows: auto 1fr; text-align: left; padding: 0; overflow: hidden;
-  background: rgba(255,255,255,0.04); border: 1px solid var(--line); border-radius: var(--radius);
-}
-.case:hover { border-color: var(--yel); }
-.case img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
-.case .body { padding: 14px 16px 18px; }
-.case .no { color: var(--yel); font-weight: 800; font-size: 14px; }
-.case .t { font-size: 20px; font-weight: 800; margin: 4px 0; }
-.case .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .pill { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,0.08); color: var(--muted); }
 .pill.yel { background: var(--yel); color: #1a1a1a; font-weight: 800; }
 .pill.grn { background: rgba(80,210,120,0.15); color: var(--grn); font-weight: 700; }
@@ -130,22 +122,6 @@ body.landscape .video-wrap { width: min(100%, calc((100svh - 170px) * 16 / 9)); 
 .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
 .pill.red { background: rgba(235,70,60,0.18); color: #ff9c94; font-weight: 700; }
 
-/* ---------- 홈: 시뮬레이션 카드 ---------- */
-.sim-card {
-  display: grid; grid-template-columns: 220px 1fr; width: 100%; text-align: left; padding: 0; overflow: hidden;
-  background: rgba(255,255,255,0.04); border: 1px solid var(--line); border-radius: var(--radius);
-}
-.sim-card:hover { border-color: var(--yel); }
-.sim-card .body { padding: 16px 18px 18px; }
-.sim-card .no { color: var(--yel); font-weight: 800; font-size: 14px; }
-.sim-card .t { font-size: 20px; font-weight: 800; margin: 4px 0; }
-.sim-card .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.sim-card-art { position: relative; background: #0d1830; min-height: 130px; }
-.sim-card-art img { display: block; width: 100%; height: 100%; aspect-ratio: 8 / 3; object-fit: cover; }
-.sim-card-art b { position: absolute; left: 12%; right: 8%; top: 38%; height: 24%; border-radius: 40px 12px 12px 40px; background: #1a2846; border: 2px solid #3a5080; }
-.sim-card-art i { position: absolute; width: 14px; height: 8px; border-radius: 2px; background: var(--grn); top: calc(38% - 6px); z-index: 1; }
-.sim-card-art i:nth-child(1) { left: 22%; } .sim-card-art i:nth-child(2) { left: 42%; background: var(--red); }
-.sim-card-art i:nth-child(3) { left: 62%; top: calc(62% - 2px); } .sim-card-art i:nth-child(4) { left: 82%; top: calc(62% - 2px); background: var(--yel); }
 
 /* ---------- 시뮬레이션 ---------- */
 .sim-clock { font-weight: 800; color: var(--yel); align-self: center; }
@@ -210,8 +186,6 @@ body.landscape .video-wrap { width: min(100%, calc((100svh - 170px) * 16 / 9)); 
 
 @media (max-width: 860px) {
   .sim-layout { grid-template-columns: 1fr; }
-  .sim-card { grid-template-columns: 1fr; }
-  .sim-card-art { min-height: 110px; }
 }
 
 /* ---------- AI 교관 챗봇 ---------- */
@@ -276,4 +250,100 @@ body.chat-open .chat-fab { display: none; }
   .sim-stats b { font-size: 16px; }
   .sim-stats span { font-size: 11px; }
   .sim-stage .sim-actions .btn { padding: 10px 14px; font-size: 15px; }
+}
+
+/* 시뮬레이션 출구판 */
+.sim-doors { margin: 4px 0 10px; }
+.sd-head { display: flex; gap: 10px; align-items: baseline; margin: 0 2px 6px; }
+.sd-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.door-card { background: rgba(255,255,255,0.05); border: 1px solid var(--line); border-radius: 12px; padding: 6px; display: grid; gap: 4px; }
+.door-card canvas { width: 100%; height: auto; border-radius: 8px; display: block; cursor: zoom-in; }
+.door-card .dh { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; }
+.door-card .dh b { font-size: 15px; }
+.door-card .st { color: var(--muted); font-size: 12px; text-align: right; }
+.door-card .rp { font-size: 13px; font-weight: 700; min-height: 18px; color: var(--muted); }
+.door-card.ok .rp { color: var(--grn); }
+.door-card.bad { border-color: rgba(235,70,60,0.6); }
+.door-card.bad .rp { color: #ff9c94; }
+.door-card.open { border-color: rgba(80,210,120,0.7); }
+.door-card.blocked { border-color: rgba(235,70,60,0.8); background: rgba(235,70,60,0.08); }
+.door-card.fail { border-color: #ff8a3d; animation: doorFail 0.7s infinite alternate; }
+@keyframes doorFail { to { background: rgba(255,138,61,0.22); } }
+.door-card .db { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.door-card .db button { border: 1px solid var(--line); background: rgba(255,255,255,0.04); border-radius: 8px; padding: 7px 0; font-weight: 800; font-size: 14px; }
+.door-card .db button[data-a="open"].on { background: var(--grn); color: #0b1a10; border-color: var(--grn); }
+.door-card .db button[data-a="block"].on { background: var(--red); color: #fff; border-color: var(--red); }
+.door-card .db button:disabled { opacity: 0.35; cursor: default; }
+@media (max-width: 600px) {
+  .sd-grid { grid-template-columns: 1fr 1fr; }
+  .door-card { order: var(--ord); padding: 6px 8px; }
+  .door-card canvas { display: none; }
+  .door-card .rp { font-size: 12px; }
+}
+
+/* ---------- 홈: 라운지 톤 ---------- */
+#home { max-width: 1240px; }
+.brand { display: inline-flex; align-items: center; gap: 6px; }
+.brand-mark { width: 22px; height: 22px; fill: var(--gold); transform: rotate(45deg); }
+.brand span { color: var(--gold); }
+.home-top .icon-btn { border-color: rgba(217,180,90,0.35); }
+.kicker { font-size: 12px; letter-spacing: 0.22em; color: var(--gold); font-weight: 800; }
+.hero { position: relative; margin: 10px 0 8px; border-radius: 22px; overflow: hidden; min-height: 300px; display: flex; align-items: flex-end;
+  border: 1px solid rgba(217,180,90,0.28); box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
+.hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; }
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,16,34,0.92) 0%, rgba(8,16,34,0.65) 45%, rgba(8,16,34,0.05) 100%), linear-gradient(0deg, rgba(8,16,34,0.7), transparent 50%); }
+.hero-in { position: relative; z-index: 1; padding: 34px 34px 30px; max-width: 620px; }
+.hero-t { font-size: 40px; line-height: 1.15; margin: 10px 0 10px; font-weight: 900; letter-spacing: -0.01em; }
+.hero-s { color: #cdd5e3; line-height: 1.6; margin: 0 0 20px; font-size: 17px; }
+.hero-stats { display: flex; gap: 10px; flex-wrap: wrap; }
+.hero-stats span { display: inline-flex; align-items: baseline; gap: 6px; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(217,180,90,0.3); font-size: 14px; color: #dfe5ef; backdrop-filter: blur(4px); }
+.hero-stats b { color: var(--gold2); font-size: 16px; }
+.sec-head { display: flex; align-items: baseline; gap: 12px; margin-top: 34px; }
+.sec-head .h2 { margin: 0; }
+.sec-head .h2::before { content: ""; display: inline-block; width: 4px; height: 18px; background: var(--gold); border-radius: 2px; margin-right: 10px; vertical-align: -2px; }
+
+/* 탑승권 카드 */
+.case-list { display: grid; gap: 18px; margin-top: 16px; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+.pass { position: relative; display: grid; grid-template-columns: 1fr 92px; grid-template-rows: auto 1fr; text-align: left; padding: 0; overflow: hidden;
+  background: linear-gradient(180deg, #f7f3ea, #ece5d6); color: #172440; border: 0; border-radius: 18px; box-shadow: 0 12px 30px rgba(0,0,0,0.35); transition: transform 0.15s, box-shadow 0.15s; }
+.pass:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(0,0,0,0.45); }
+.pass-img { grid-column: 1 / -1; position: relative; }
+.pass-img img { width: 100%; aspect-ratio: 16 / 8; object-fit: cover; display: block; }
+.pass-img::after { content: ""; position: absolute; inset: auto 0 0 0; height: 6px; background: linear-gradient(90deg, var(--navy), #24407a 60%, var(--gold)); }
+.pass-main { padding: 14px 16px 16px; min-width: 0; }
+.pass-top { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 0.14em; font-weight: 800; color: #8a6d2b; }
+.pass .t { font-size: 21px; font-weight: 900; margin: 6px 0 10px; color: #0f1c38; }
+.pass-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.pass-grid .wide { grid-column: 1 / -1; }
+.pass-grid i, .pass-stub i { display: block; font-style: normal; font-size: 10px; letter-spacing: 0.16em; color: #7c8496; font-weight: 800; }
+.pass-grid b { font-size: 14px; color: #1b2a4a; }
+.pass-stub { position: relative; border-left: 2px dashed #c9bfa8; padding: 14px 10px 16px; display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; background: #efe8d9; }
+.pass-stub b { font-size: 17px; color: #0f1c38; }
+.pass-stub::before, .pass-stub::after { content: ""; position: absolute; left: -11px; width: 20px; height: 20px; border-radius: 50%; background: var(--bg); }
+.pass-stub::before { top: -10px; } .pass-stub::after { bottom: -10px; }
+.pass-stub .bar { position: static; border-radius: 0; width: 46px; height: 34px; background: repeating-linear-gradient(90deg, #1b2a4a 0 2px, transparent 2px 4px, #1b2a4a 4px 5px, transparent 5px 8px); opacity: 0.75; }
+.pass-stub .go { margin-top: auto; font-weight: 900; color: #8a6d2b; font-size: 14px; }
+.pass-stub .stamp { margin-top: auto; font-weight: 900; font-size: 12px; color: #1f8a4c; border: 2px solid #1f8a4c; border-radius: 6px; padding: 3px 6px; transform: rotate(-8deg); }
+
+/* 시뮬레이션 카드 */
+.sim-card { position: relative; display: block; width: 100%; min-height: 380px; margin-top: 16px; padding: 0; text-align: left; overflow: hidden; border-radius: 22px;
+  border: 1px solid rgba(217,180,90,0.35); background: #0b1528; box-shadow: 0 20px 50px rgba(0,0,0,0.4); }
+.sim-card-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; transition: transform 0.6s; }
+.sim-card:hover .sim-card-img { transform: scale(1.03); }
+.sim-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(8,16,34,0.95) 0%, rgba(8,16,34,0.55) 45%, rgba(8,16,34,0.1) 75%); }
+.sim-card-in { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; padding: 30px 32px; }
+.sim-card .t { font-size: 32px; line-height: 1.2; font-weight: 900; margin: 8px 0 10px; }
+.sim-card .d { color: #cdd5e3; line-height: 1.6; max-width: 640px; }
+.sim-card .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.sim-card .cta { display: inline-block; margin-top: 18px; background: var(--gold); color: #12203c; font-weight: 900; padding: 12px 22px; border-radius: 999px; }
+@media (max-width: 600px) {
+  .hero { min-height: 340px; }
+  .hero::after { background: linear-gradient(0deg, rgba(8,16,34,0.95) 10%, rgba(8,16,34,0.55) 60%, rgba(8,16,34,0.2)); }
+  .hero-in { padding: 22px 20px; }
+  .hero-t { font-size: 30px; }
+  .hero-s { font-size: 15px; }
+  .case-list { grid-template-columns: 1fr; }
+  .sim-card { min-height: 460px; }
+  .sim-card-in { padding: 22px 20px; }
+  .sim-card .t { font-size: 25px; }
 }

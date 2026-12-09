@@ -59,22 +59,29 @@
   // ---------- 홈 ----------
   function renderHome() {
     const list = $("caseList");
+    if ($("heroCases")) $("heroCases").textContent = String(CASES.length);
     list.innerHTML = "";
     for (const c of CASES) {
       const done = store.get("done:" + c.id, false);
       const b = document.createElement("button");
-      b.className = "case";
+      b.className = "case pass" + (done ? " done" : "");
+      const [date, craft, place] = c.subtitle.split(" · ");
       b.innerHTML = `
-        <img src="${c.poster}" alt="">
-        <div class="body">
-          <div class="no">객실 사고사례 ${c.no}</div>
+        <div class="pass-img"><img src="${c.poster}" alt=""></div>
+        <div class="pass-main">
+          <div class="pass-top"><span>CABIN SAFETY · BOARDING PASS</span><span>${c.no}</span></div>
           <div class="t">${c.title}</div>
-          <div class="muted">${c.subtitle}</div>
-          <div class="meta">
-            <span class="pill">영상 ${Math.round(c.duration)}초</span>
-            <span class="pill">퀴즈 ${c.quizzes.length}문항</span>
-            ${done ? '<span class="pill grn">이수 완료</span>' : ""}
+          <div class="pass-grid">
+            <div><i>DATE</i><b>${date || ""}</b></div>
+            <div><i>AIRCRAFT</i><b>${craft || ""}</b></div>
+            <div class="wide"><i>LOCATION</i><b>${place || ""}</b></div>
           </div>
+        </div>
+        <div class="pass-stub">
+          <div><i>VIDEO</i><b>${Math.round(c.duration)}s</b></div>
+          <div><i>QUIZ</i><b>${c.quizzes.length}</b></div>
+          <div class="bar" aria-hidden="true"></div>
+          ${done ? '<span class="stamp">이수 완료</span>' : '<span class="go">탑승 →</span>'}
         </div>`;
       b.addEventListener("click", () => openCase(c));
       list.appendChild(b);

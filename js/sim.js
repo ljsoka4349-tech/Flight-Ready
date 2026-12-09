@@ -56,30 +56,92 @@
   function rnd() { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   const between = (a, b) => a + rnd() * (b - a);
 
-  // ---------- 소리 (Web Audio 합성 + 음성 구령) ----------
-  let actx = null;
-  function audio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); return actx; } catch { return null; } }
-  function beep(f = 660, len = 0.12, type = "sine", vol = 0.12) {
-    if (!S.sound) return;
-    const a = audio(); if (!a) return;
-    const o = a.createOscillator(), g = a.createGain(), now = a.currentTime;
-    o.type = type; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + len);
-    o.connect(g).connect(a.destination); o.start(now); o.stop(now + len + 0.05);
+  // ---------- 소리 (Web Audio 합성 · 사람 목소리나 기계 음성은 쓰지 않음) ----------
+  let actx = null, master = null, NB = null;
+  function audio() {
+    try {
+      if (!actx) {
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        master = actx.createGain(); master.gain.value = S.sound ? 0.9 : 0; master.connect(actx.destination);
+        NB = actx.createBuffer(1, actx.sampleRate * 3, actx.sampleRate);
+        const d = NB.getChannelData(0); let b = 0;
+        for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = (b + 0.02 * w) / 1.02; d[i] = w * 0.5 + b * 3; }
+      }
+      if (actx.state === "suspended") actx.resume();
+      return actx;
+    } catch { return null; }
   }
-  function crash() {
-    if (!S.sound) return;
-    const a = audio(); if (!a) return;
-    const len = 1.4, buf = a.createBuffer(1, a.sampleRate * len, a.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.2);
-    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-    src.buffer = buf; f.type = "lowpass"; f.frequency.value = 900; g.gain.value = 0.5;
-    src.connect(f).connect(g).connect(a.destination); src.start();
+  function setMute() { if (master) master.gain.setTargetAtTime(S.sound ? 0.9 : 0, actx.currentTime, 0.05); }
+  // 필터를 거친 잡음 한 덩이
+  function noise({ at = 0, dur = 1, type = "lowpass", f = 800, q = 0.7, vol = 0.3, a = 0.01, r = null, f2 = null, loop = false, dest = null }) {
+    const c = audio(); if (!c) return null;
+    const t = c.currentTime + at;
+    const src = c.createBufferSource(); src.buffer = NB; src.loop = true; src.playbackRate.value = 0.9 + Math.random() * 0.2;
+    const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
+    if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a);
+    if (!loop) g.gain.exponentialRampToValueAtTime(0.0001, t + (r == null ? dur : dur + r));
+    src.connect(fl).connect(g).connect(dest || master);
+    src.start(t, Math.random() * 2);
+    if (!loop) src.stop(t + dur + (r || 0) + 0.1);
+    return { src, g, fl };
   }
-  function say(text) {
-    if (!S.sound || !("speechSynthesis" in window)) return;
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "ko-KR"; u.rate = 1.15; u.pitch = 0.9; speechSynthesis.speak(u); } catch { /* 음성 미지원 */ }
+  function tone({ at = 0, f = 60, f2 = null, dur = 0.6, vol = 0.4, type = "sine" }) {
+    const c = audio(); if (!c) return;
+    const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05);
   }
+  // 계속 이어지는 배경음 (객실, 엔진, 불, 사람들 움직임)
+  const amb = {};
+  function ambient(name, vol, opts) {
+    const c = audio(); if (!c) return;
+    if (!amb[name]) { amb[name] = noise({ ...opts, vol: 0.0002, loop: true, a: 0.05 }); if (!amb[name]) return; }
+    amb[name].g.gain.setTargetAtTime(Math.max(0.0002, vol), c.currentTime, 0.4);
+  }
+  function stopAmbient() { if (!actx) return; for (const k of Object.keys(amb)) { try { amb[k].g.gain.setTargetAtTime(0.0001, actx.currentTime, 0.2); amb[k].src.stop(actx.currentTime + 1); } catch { /* 이미 멈춤 */ } delete amb[k]; } }
+  const SND = {
+    belt() { noise({ dur: 0.05, type: "bandpass", f: 2600, q: 3, vol: 0.25, a: 0.002 }); noise({ at: 0.06, dur: 0.04, type: "bandpass", f: 3400, q: 4, vol: 0.18, a: 0.002 }); },
+    surge() { noise({ dur: 2.2, type: "lowpass", f: 300, f2: 1400, vol: 0.35, a: 0.4, r: 1.5 }); tone({ f: 110, f2: 190, dur: 2.5, vol: 0.08, type: "sawtooth" }); },
+    impact() {
+      tone({ f: 70, f2: 28, dur: 1.4, vol: 0.9 });
+      noise({ dur: 0.5, type: "lowpass", f: 2400, f2: 300, vol: 0.9, a: 0.005, r: 1.2 });
+      for (let k = 0; k < 14; k++) noise({ at: 0.15 + k * 0.12 + Math.random() * 0.08, dur: 0.09, type: "bandpass", f: 1400 + Math.random() * 3000, q: 6, vol: 0.25 * (1 - k / 16), a: 0.003 }); // 덜컹거리는 금속음
+      noise({ at: 0.3, dur: 2.6, type: "lowpass", f: 700, f2: 200, vol: 0.45, a: 0.1, r: 0.8 }); // 미끄러지는 마찰
+    },
+    chime() { tone({ f: 784, dur: 1.2, vol: 0.12 }); tone({ at: 0.45, f: 622, dur: 1.4, vol: 0.12 }); }, // 기내방송 차임
+    door() { tone({ f: 90, f2: 60, dur: 0.25, vol: 0.35 }); noise({ dur: 0.25, type: "bandpass", f: 500, q: 1.5, vol: 0.25, a: 0.005 }); noise({ at: 0.1, dur: 0.9, type: "bandpass", f: 900, f2: 400, q: 0.8, vol: 0.12, a: 0.1 }); },
+    inflate() { noise({ at: 0.9, dur: 4.2, type: "highpass", f: 1800, f2: 3000, vol: 0.18, a: 0.15, r: 0.3 }); tone({ at: 5.1, f: 70, f2: 40, dur: 0.4, vol: 0.4 }); noise({ at: 5.1, dur: 0.2, type: "lowpass", f: 900, vol: 0.3, a: 0.005 }); },
+    fail() { tone({ f: 120, f2: 70, dur: 0.6, vol: 0.4 }); noise({ dur: 1.4, type: "highpass", f: 1500, vol: 0.2, a: 0.02 }); },
+    swish() { noise({ dur: 0.7, type: "bandpass", f: 1200, f2: 500, q: 1.2, vol: 0.06, a: 0.08 }); },
+    alarm() { for (let k = 0; k < 3; k++) { tone({ at: k * 0.9, f: 660, dur: 0.35, vol: 0.05, type: "triangle" }); tone({ at: k * 0.9 + 0.4, f: 520, dur: 0.35, vol: 0.05, type: "triangle" }); } }, // 비상탈출 신호
+    stir() { for (let k = 0; k < 10; k++) noise({ at: Math.random() * 0.8, dur: 0.12, type: "lowpass", f: 400, vol: 0.12, a: 0.01 }); noise({ dur: 1.5, type: "bandpass", f: 700, q: 0.6, vol: 0.08, a: 0.2 }); }, // 사람들이 일어나는 소리
+  };
+  // 매 프레임 배경음 조절
+  let stepClock = 0;
+  function soundUpdate(dt) {
+    if (!actx || !S.sound) return;
+    const cabin = phase === "check" ? 0.05 : phase === "brace" ? 0.09 : 0;
+    ambient("cabin", cabin, { type: "lowpass", f: 380, q: 0.5 });
+    ambient("engine", phase === "brace" ? 0.12 + phaseT * 0.03 : phase === "check" ? 0.03 : 0, { type: "bandpass", f: 900, q: 0.8 });
+    const fireSeen = exits.some((e) => e.hazard === "fire" && (e.assessed || e.state === "open"));
+    const fireVol = ["stopped", "evac"].includes(phase) && sc && sc.fire ? (fireSeen ? 0.09 : 0.035) + smoke * 0.06 : 0;
+    ambient("fire", fireVol, { type: "bandpass", f: 260, q: 0.9 });
+    const moving = phase === "evac" ? pax.filter((p) => p.state === "move" || p.state === "queue").length : 0;
+    ambient("crowd", moving ? Math.min(0.12, 0.02 + moving * 0.0012) : 0, { type: "bandpass", f: 420, q: 0.7 });
+    // 발소리와 불티 튀는 소리
+    stepClock -= dt;
+    if (stepClock <= 0) {
+      stepClock = 0.12;
+      if (moving) for (let k = 0; k < Math.min(3, Math.ceil(moving / 25)); k++) noise({ at: Math.random() * 0.1, dur: 0.06, type: "lowpass", f: 260 + Math.random() * 200, vol: 0.05, a: 0.004 });
+      if (fireVol > 0 && Math.random() < 0.5) noise({ at: Math.random() * 0.1, dur: 0.03, type: "bandpass", f: 2500 + Math.random() * 2500, q: 5, vol: 0.06 + fireVol * 0.6, a: 0.002 });
+    }
+  }
+
+  // 구령은 기계 음성 대신 승무원 머리 위 말풍선으로 보여 준다. ids가 없으면 모든 승무원이 함께 외친다.
+  let bubbles = [];
+  function say(text, ids) { bubbles.push({ text, ids: ids || null, until: performance.now() + 3200 }); bubbles = bubbles.slice(-4); }
 
   // ---------- 상태 ----------
   const S = { sound: true, speed: 1 };
@@ -103,7 +165,7 @@
     EXIT_X.forEach((x, i) => {
       for (const side of ["L", "R"]) {
         const id = side + (i + 1);
-        exits.push({ id, x, side, hazard: sc.hazards[id] || "clear", assessed: false, assessedAt: null, state: "closed", timer: 0, queue: [], served: 0, svc: 0, failedAt: null, openedAt: null, blockedAt: null, unassessedOpen: false });
+        exits.push({ id, x, side, hazard: sc.hazards[id] || "clear", assessed: false, assessedAt: null, state: "closed", timer: 0, queue: [], served: 0, svc: 0, failedAt: null, openedAt: null, blockedAt: null, unassessedOpen: false, plan: null, reportAt: null, pendingOpen: null, selfAt: null, selfAct: false });
       }
     });
     // 좌석 만들기
@@ -116,6 +178,7 @@
       cloth: CLOTH[Math.floor(rnd() * CLOTH.length)], hair: HAIR[Math.floor(rnd() * HAIR.length)], lane: rnd() * 2 - 1, outAt: null, outExit: null, ang: Math.PI,
     }));
     smoke = 0; clock = 0; phaseT = 0; shake = 0; flash = 0;
+    bubbles = []; stopAmbient(); $("simDoors").classList.add("hidden");
     ev = { found: 0, brace: null, braceAt: null, crewHurt: false, impactInj: 0, reported: null, initiatedBy: null, initiatedAt: null, commandAt: null, dropCmds: 0, autoRedirect: 0, endAt: null };
     logs = [];
   }
@@ -240,7 +303,7 @@
     phase = "brace"; phaseT = 0;
     renderSteps();
     banner("고도 100ft · 창밖 지면이 비정상적으로 가깝고 엔진 소리가 갑자기 커졌습니다!", "warn");
-    beep(880, 0.25, "square", 0.08); setTimeout(() => beep(880, 0.25, "square", 0.08), 350);
+    SND.surge();
     panel("② 충격 대비 · 지금 무엇을 하나요?", `<p>점프시트에 앉아 있습니다. <b>${BRACE_SECS}초 안에</b> 고르세요.</p>`);
     actions(BRACE_OPTS.map((o, i) => ({ label: `${"①②③④"[i]} ${o.text}`, on: () => chooseBrace(i) })));
     $("simActions").classList.add("stack");
@@ -261,7 +324,7 @@
     phase = "impact"; phaseT = 0;
     renderSteps();
     shake = 1.6; flash = 1;
-    crash();
+    SND.impact();
     if (navigator.vibrate) try { navigator.vibrate([150, 60, 260]); } catch { /* 진동 미지원 */ }
     banner("💥 충돌!", "bad");
     panel("충돌", "<p>기체가 활주로에 부딪히며 크게 흔들립니다…</p>");
@@ -285,11 +348,15 @@
     phase = "stopped"; phaseT = 0; clock = 0;
     renderSteps();
     banner("기장 방송: \"좌석에서 대기하십시오. Remain seated.\"", "info");
-    say("좌석에서 대기하십시오");
+    SND.chime();
+    // 출구마다 승무원이 동시에 창밖을 보고 보고한다 (1.5~4초, 다친 승무원은 늦음)
+    for (const e of exits) e.reportAt = 1.5 + rnd() * 2.5 + (ev.crewHurt && e.id === "L1" ? 4 : 0);
     log("기체 정지 · 조종실: 좌석에서 대기 지시");
     if (sc.fire) setTimeout(() => { if (phase === "stopped" || phase === "evac") log("타는 냄새가 나기 시작합니다", "warn"); }, 3000);
     panel("③ 기체 정지 · 상황 판단", `<p>조종실은 <b>좌석 대기</b>를 지시했습니다. 하지만 조종실은 객실 밖 상황을 다 볼 수 없습니다.</p>
-      <p>화면에서 <b>출구(L1~L4, R1~R4)를 눌러 창밖을 확인</b>하세요. 생명이 위험한 상황이면 조종실에 보고하고, 필요하면 직접 탈출을 개시할 수 있습니다.</p>`);
+      <p>출구마다 승무원이 동시에 창밖을 보고 <b>출구판</b>에 보고합니다. 보고를 보고 출구마다 <b>열기</b> 또는 <b>막기</b>를 정해 두세요. 탈출을 개시하면 모든 출구가 한꺼번에 실행됩니다.</p>
+      <p>생명이 위험한 상황이면 조종실에 보고하고, 필요하면 직접 탈출을 개시할 수 있습니다.</p>`);
+    renderDoors();
     renderStoppedActions();
   }
   function renderStoppedActions() {
@@ -307,7 +374,7 @@
       setTimeout(() => {
         if (phase !== "stopped") return;
         log("조종실: \"확인. EVACUATE, EVACUATE!\"", "ok");
-        say("이베큐에이트");
+        SND.chime();
         startEvac("cockpit");
       }, 4000 / S.speed);
     } else {
@@ -323,17 +390,28 @@
     phase = "evac"; phaseT = 0;
     renderSteps();
     const cmd = by === "crew";
-    if (cmd) { ev.commandAt = clock; say("벨트 풀어! 짐 버려! 나와!"); log("승무원 판단으로 탈출 개시 · 구령 \"벨트 풀어! 짐 버려! 나와!\"", "ok"); }
+    SND.alarm();
+    if (cmd) { ev.commandAt = clock; say("벨트 풀어! 짐 버려! 나와!"); SND.stir(); log("승무원 판단으로 탈출 개시 · 구령 \"벨트 풀어! 짐 버려! 나와!\"", "ok"); }
     else if (by === "cockpit") log("조종실 지시로 탈출 개시");
     else log("정지 90초 후에야 조종실이 탈출을 지시함", "bad");
-    banner("탈출 진행 중 · 출구를 눌러 개방하거나 차단하세요", "info");
+    banner("탈출 진행 중 · 출구판에서 고장 난 출구를 바로 막으세요", "info");
+    // 정해 둔 계획대로 모든 출구를 동시에 실행
+    const planned = exits.filter((e) => e.plan);
+    for (const e of exits) {
+      if (e.plan === "open") e.pendingOpen = clock + 0.3 + rnd() * 0.8;
+      else if (e.plan === "block") { e.state = "blocked"; e.blockedAt = clock; }
+      else e.selfAt = clock + 7;
+    }
+    if (planned.length) log(`출구 지시 동시 실행 · 개방 ${exits.filter((e) => e.plan === "open").map((e) => e.id).join(", ") || "없음"} / 차단 ${exits.filter((e) => e.plan === "block").map((e) => e.id).join(", ") || "없음"}`, "ok");
+    if (planned.length < exits.length) log(`지시를 받지 못한 출구 ${exits.length - planned.length}곳은 승무원이 7초 뒤 스스로 판단합니다`, "warn");
+    renderDoors();
     for (const p of pax) {
       if (p.state !== "seated") continue;
       p.delay = cmd ? between(0.5, 2.5) : between(3, 9);
       if (ev.crewHurt) p.delay += 3;
       p.state = "wait";
     }
-    panel("④ 탈출 지휘", `<p>출구를 눌러 <b>개방</b>하거나 <b>차단·재유도</b>하세요. 열고 나서야 드러나는 고장(슬라이드 이상, 문 변형)도 있습니다.</p>
+    panel("④ 탈출 지휘", `<p>정해 둔 대로 출구가 동시에 열립니다. 열고 나서야 드러나는 고장(슬라이드 이상, 문 변형)이 생기면 출구판에서 <b>막기</b>를 눌러 바로 재유도하세요.</p>
       <p class="muted small">갈색 가방을 든 승객은 짐을 챙기고 있어 느립니다. '짐 버려!' 구령으로 줄일 수 있어요.</p>`);
     renderEvacActions();
   }
@@ -347,7 +425,7 @@
   function giveCommand() {
     if (ev.commandAt !== null) return;
     ev.commandAt = clock;
-    say("벨트 풀어! 짐 버려! 나와!");
+    say("벨트 풀어! 짐 버려! 나와!"); SND.stir();
     log("구령 \"벨트 풀어! 짐 버려! 나와!\"", "ok");
     for (const p of pax) if (p.state === "wait") p.delay = Math.min(p.delay, between(0.3, 1.8));
     for (const p of pax) if (p.lug && rnd() < 0.5) p.dropped = true;
@@ -393,13 +471,13 @@
     if (e.assessed) return;
     e.assessed = true; e.assessedAt = clock;
     const bad = e.hazard === "fire" || e.hazard === "debris";
-    log(`${e.id} 창밖 확인: ${bad ? HAZARD_INFO[e.hazard].label : "이상 없음"}`, bad ? "warn" : "");
+    log(`${e.id} 승무원 보고: ${bad ? HAZARD_INFO[e.hazard].label + "!" : "창밖 이상 없음"}`, bad ? "warn" : "");
   }
   function openExit(e) {
     if (phase !== "evac") return;
     if (!e.assessed) e.unassessedOpen = true;
     e.openedAt = clock;
-    beep(520, 0.1);
+    SND.door(); if (e.hazard !== "jammed") SND.inflate();
     if (e.hazard === "jammed") {
       e.state = "opening"; e.timer = 2;
       log(`${e.id} 개방 시도`);
@@ -411,7 +489,7 @@
   function blockExit(e) {
     const prev = e.state;
     e.state = "blocked"; e.blockedAt = clock;
-    say("이쪽 출구 사용 불가! 저쪽으로!");
+    say("이쪽 출구 사용 불가! 저쪽으로!", [e.id]);
     log(`${e.id} 차단 · 승객을 다른 출구로 재유도`, prev === "failed" || e.hazard === "fire" || e.hazard === "debris" ? "ok" : "");
     redirectFrom(e);
   }
@@ -478,7 +556,7 @@
           e.state = "failed"; e.failedAt = clock;
           banner(`${e.id}: ${e.hazard === "jammed" ? "문이 변형되어 열리지 않습니다!" : "슬라이드가 기내 쪽으로 팽창했습니다!"} 출구를 막고 승객을 돌려보내세요`, "bad");
           log(`${e.id} ${e.hazard === "jammed" ? "문 변형 · 열리지 않음" : "슬라이드 기내 팽창 · 사용 불가"}`, "bad");
-          beep(300, 0.3, "triangle", 0.15);
+          SND.fail();
         } else {
           e.state = "open";
           log(`${e.id} 슬라이드 팽창 완료 · 사용 가능`, e.hazard === "fire" ? "bad" : "ok");
@@ -508,7 +586,7 @@
     });
     if (e.svc <= 0 && e.queue.length) {
       const p = e.queue.shift();
-      p.state = "out"; e.served++; p.outAt = clock; p.outExit = e;
+      p.state = "out"; e.served++; p.outAt = clock; p.outExit = e; if (rnd() < 0.3) SND.swish();
       if (e.hazard === "fire" && !p.injured && rnd() < 0.45) { p.injured = true; p.why = `불이 난 ${e.id} 출구로 나가다 화상`; }
       if (e.hazard === "debris" && !p.injured && rnd() < 0.5) { p.injured = true; p.why = `잔해가 있는 ${e.id} 출구로 나가다 다침`; }
       let t = 1.05 / (e.hazard === "debris" ? 0.6 : 1);
@@ -522,6 +600,7 @@
     shake = Math.max(0, shake - dt);
     flash = Math.max(0, flash - dt * 2);
     dropCool = Math.max(0, dropCool - dt);
+    soundUpdate(dt);
     if (phase === "check" && phaseT >= CHECK_SECS) toBrace();
     if (phase === "brace" && phaseT >= BRACE_SECS) impact();
     if (phase === "impact") {
@@ -536,8 +615,20 @@
         const openFire = exits.some((e) => e.state === "open" && e.hazard === "fire");
         smoke = Math.min(1, smoke + sdt * (0.0055 + (openFire ? 0.02 : 0)));
       }
+      for (const e of exits) if (!e.assessed && e.reportAt !== null && clock >= e.reportAt) { assess(e); updateDoors(true); }
       if (phase === "stopped" && clock >= COCKPIT_AUTO) startEvac("late");
       if (phase === "evac") {
+        for (const e of exits) {
+          if (e.pendingOpen !== null && clock >= e.pendingOpen) { e.pendingOpen = null; if (e.state === "closed") openExit(e); }
+          if (e.selfAt !== null && clock >= e.selfAt) {
+            e.selfAt = null;
+            if (e.state === "closed" && e.plan === null) {
+              e.selfAct = true;
+              if (e.hazard === "fire" || e.hazard === "debris") { e.state = "blocked"; e.blockedAt = clock; log(`${e.id} 승무원: 지시가 없어 스스로 판단 · 출구를 막음`, "warn"); }
+              else { openExit(e); log(`${e.id} 승무원: 지시가 없어 스스로 판단 · 출구 개방`, "warn"); }
+            }
+          }
+        }
         for (const e of exits) stepExit(e, sdt);
         for (const p of pax) stepPax(p, sdt);
         const left = pax.filter((p) => p.state !== "out").length;
@@ -919,6 +1010,7 @@
         else { x = e.x + 2.0; y = base + inward * 1.2; ang = e.side === "L" ? Math.PI / 2 : -Math.PI / 2; }
       }
       if (phase === "check" && e.id === "L1") { x = 8 + (phaseT * 4.5) % 80; y = AISLES[0]; ang = 0; walk = t * 9; arms = 1; } // 점검하며 걷는 사무장
+      e.crewX = x; e.crewY = y;
       person(x, y, ang, "#22345c", "#17130f", { crew: true, arms, walk });
     }
   }
@@ -1021,23 +1113,26 @@
     const [nx, ny] = toScreen(-6, W / 2);
     ctx.fillStyle = "rgba(30,38,52,0.85)"; ctx.font = "700 11px system-ui, sans-serif"; ctx.fillText("조종실", nx + sh, ny);
     if (flash > 0) { ctx.fillStyle = `rgba(255,240,220,${flash * 0.6})`; ctx.fillRect(0, 0, w, h); }
-    if (popExit) drawWindowView(popExit, t);
+    drawBubbles();
+    if (popExit) drawWindowView(popExit, t, $("seView"));
+    if (!$("simDoors").classList.contains("hidden")) for (const e of exits) { const c = doorEls[e.id] && doorEls[e.id].cv; if (c && c.offsetParent) drawWindowView(e, t, c); }
   }
   function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
   // 출구 확인 창: 문 창(뷰포트)으로 본 바깥
-  function drawWindowView(e, t) {
-    const c = $("seView"); if (!c) return;
-    const g = c.getContext("2d"), W2 = c.width, H2 = c.height;
+  function drawWindowView(e, t, c) {
+    if (!c) return;
+    const mini = c.width / c.height > 2.4;
+    const g = c.getContext("2d"), W2 = c.width, H2 = c.height, kk = mini ? H2 / 150 : H2 / 260;
     // 객실 벽
     const wall = g.createLinearGradient(0, 0, 0, H2); wall.addColorStop(0, "#d9d6cf"); wall.addColorStop(1, "#b9b5ad");
     g.fillStyle = wall; g.fillRect(0, 0, W2, H2);
     g.fillStyle = "rgba(0,0,0,0.06)"; for (let x = 0; x < W2; x += 6) g.fillRect(x, 0, 1, H2);
     // 문 테두리와 손잡이 표시
     g.strokeStyle = "#8f8a80"; g.lineWidth = 3; g.strokeRect(W2 * 0.18, 10, W2 * 0.64, H2 - 20);
-    g.fillStyle = "#e8c23a"; g.fillRect(W2 * 0.72, H2 * 0.55, 34, 12); g.fillStyle = "#333"; g.font = "700 10px system-ui"; g.fillText("ARMED", W2 * 0.72 + 3, H2 * 0.55 + 10);
+    if (!mini) g.fillStyle = "#e8c23a", g.fillRect(W2 * 0.72, H2 * 0.55, 34, 12); if (!mini) { g.fillStyle = "#333"; g.font = "700 10px system-ui"; g.fillText("ARMED", W2 * 0.72 + 3, H2 * 0.55 + 10); }
     // 창
-    const cx = W2 / 2, cy = H2 * 0.42, rw = 64, rh = 82;
+    const cx = W2 / 2, cy = mini ? H2 / 2 : H2 * 0.42, rw = 64 * kk, rh = 82 * kk;
     g.save(); g.beginPath(); g.ellipse(cx, cy, rw, rh, 0, 0, Math.PI * 2); g.clip();
     if (!e.assessed) {
       g.fillStyle = "#e9e6df"; g.fillRect(cx - rw, cy - rh, rw * 2, rh * 2); // 내려진 창 가리개
@@ -1079,7 +1174,84 @@
       g.beginPath(); g.moveTo(W2 * 0.2, H2 * 0.8); g.lineTo(W2 * 0.3, H2 * 0.7); g.lineTo(W2 * 0.27, H2 * 0.6); g.lineTo(W2 * 0.36, H2 * 0.48); g.stroke();
       g.beginPath(); g.moveTo(W2 * 0.8, H2 * 0.15); g.lineTo(W2 * 0.73, H2 * 0.28); g.lineTo(W2 * 0.77, H2 * 0.36); g.stroke();
     }
-    if (!e.assessed) { g.fillStyle = "#555"; g.font = "700 14px system-ui"; g.textAlign = "center"; g.fillText("창밖 확인 전", cx, cy + rh + 22); g.textAlign = "start"; }
+    if (!e.assessed && !mini) { g.fillStyle = "#555"; g.font = "700 14px system-ui"; g.textAlign = "center"; g.fillText("창밖 확인 전", cx, cy + rh + 22); g.textAlign = "start"; }
+  }
+
+  // 구령 말풍선 (화면 좌표)
+  function drawBubbles() {
+    const tnow = performance.now();
+    bubbles = bubbles.filter((b) => b.until > tnow);
+    if (!bubbles.length) return;
+    const { dpr } = view;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const b of bubbles) {
+      const a = Math.min(1, (b.until - tnow) / 400);
+      const targets = b.ids ? exits.filter((e) => b.ids.includes(e.id)) : exits;
+      ctx.globalAlpha = a;
+      if (!b.ids) { // 모든 승무원이 함께 외침: 승무원마다 작은 표시 + 가운데 큰 말풍선
+        for (const e of targets) { if (e.crewX == null) continue; const [x, y] = toScreen(e.crewX, e.crewY); ctx.fillStyle = "#ffd21f"; ctx.beginPath(); ctx.arc(x, y - 14, 6, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#1a1a1a"; ctx.font = "900 9px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("!", x, y - 14); }
+        bubble(view.w / 2, view.vertical ? 70 : 36, "승무원 모두: " + b.text, true);
+      } else for (const e of targets) { if (e.crewX == null) continue; const [x, y] = toScreen(e.crewX, e.crewY); bubble(x, y - 26, b.text, false); }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function bubble(x, y, text, big) {
+    ctx.font = `800 ${big ? 15 : 12}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const w = Math.min(view.w - 16, ctx.measureText(text).width + 22), h = big ? 32 : 26;
+    x = Math.max(w / 2 + 8, Math.min(view.w - w / 2 - 8, x)); y = Math.max(h / 2 + 4, y);
+    ctx.fillStyle = "rgba(255,255,255,0.96)"; roundRect(x - w / 2, y - h / 2, w, h, 12); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 6, y + h / 2 - 1); ctx.lineTo(x, y + h / 2 + 8); ctx.lineTo(x + 6, y + h / 2 - 1); ctx.fill();
+    ctx.fillStyle = "#13203a"; ctx.fillText(text, x, y + 1);
+  }
+
+  // ---------- 출구판: 8개 출구의 승무원 보고와 지시를 한 화면에서 ----------
+  const doorEls = {};
+  function renderDoors() {
+    const box = $("simDoors");
+    if (!["stopped", "evac"].includes(phase)) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    if (!box.dataset.built) {
+      box.dataset.built = "1";
+      box.innerHTML = `<div class="sd-head"><b>출구판</b><span class="muted small">승무원 보고를 보고 출구마다 지시하세요</span></div><div class="sd-grid"></div>`;
+      const grid = box.querySelector(".sd-grid");
+      const order = ["R1", "R2", "R3", "R4", "L1", "L2", "L3", "L4"];
+      for (const id of order) {
+        const d = document.createElement("div");
+        d.className = "door-card"; d.dataset.id = id; d.style.setProperty("--ord", String(["L1", "R1", "L2", "R2", "L3", "R3", "L4", "R4"].indexOf(id)));
+        d.innerHTML = `<canvas width="240" height="84"></canvas><div class="dh"><b>${id}</b><span class="st"></span></div><div class="rp"></div><div class="db"><button type="button" data-a="open">열기</button><button type="button" data-a="block">막기</button></div>`;
+        d.querySelector("canvas").addEventListener("click", () => openExitSheet(exitById(id)));
+        d.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => doorAction(exitById(id), b.dataset.a)));
+        grid.appendChild(d);
+        doorEls[id] = { el: d, cv: d.querySelector("canvas"), st: d.querySelector(".st"), rp: d.querySelector(".rp"), bo: d.querySelector('[data-a="open"]'), bb: d.querySelector('[data-a="block"]') };
+      }
+    }
+    updateDoors(true);
+  }
+  function doorAction(e, a) {
+    if (phase === "stopped") { e.plan = e.plan === a ? null : a; updateDoors(true); return; }
+    if (phase !== "evac") return;
+    if (a === "open" && (e.state === "closed" || e.state === "blocked")) { e.plan = "open"; e.selfAt = null; openExit(e); }
+    if (a === "block" && e.state !== "blocked") { e.plan = "block"; e.selfAt = null; e.pendingOpen = null; blockExit(e); }
+    updateDoors(true);
+  }
+  let doorsT = 0;
+  function updateDoors(force) {
+    if ($("simDoors").classList.contains("hidden")) return;
+    const tn = performance.now();
+    if (!force && tn - doorsT < 200) return;
+    doorsT = tn;
+    for (const e of exits) {
+      const r = doorEls[e.id]; if (!r) continue;
+      const bad = e.assessed && (e.hazard === "fire" || e.hazard === "debris");
+      r.rp.textContent = !e.assessed ? "승무원이 창밖 확인 중…" : bad ? (e.hazard === "fire" ? "창밖 화재·검은 연기!" : "창밖 잔해, 슬라이드 공간 없음") : "창밖 이상 없음";
+      const st = phase === "stopped" ? (e.plan === "open" ? "열기 지시" : e.plan === "block" ? "막기 지시" : "지시 없음")
+        : { closed: e.pendingOpen !== null ? "여는 중" : "닫힘", opening: e.hazard === "jammed" ? "여는 중" : "슬라이드 팽창 중", open: `개방 · ${e.served}명 탈출`, blocked: "차단 · 재유도", failed: e.hazard === "jammed" ? "문이 안 열림!" : "슬라이드 기내 팽창!" }[e.state];
+      r.st.textContent = st;
+      r.el.className = "door-card" + (bad ? " bad" : e.assessed ? " ok" : "") + (e.state === "failed" ? " fail" : "") + (e.state === "open" ? " open" : "") + (e.state === "blocked" ? " blocked" : "");
+      r.bo.classList.toggle("on", e.plan === "open"); r.bb.classList.toggle("on", e.plan === "block");
+      r.bo.disabled = phase === "evac" && !(e.state === "closed" || e.state === "blocked");
+      r.bb.disabled = phase === "evac" && e.state === "blocked";
+    }
   }
 
   // 터치
@@ -1091,7 +1263,7 @@
       for (const p of pax) { if (p.belted) continue; const [sx, sy] = toScreen(p.x, p.y); const d = Math.hypot(sx - mx, sy - my); if (d < bd) { bd = d; best = p; } }
       if (best) {
         best.belted = true; ev.found++;
-        beep(990, 0.08);
+        SND.belt();
         log(`좌석벨트 착용 안내 (${ev.found}/${UNBELTED})`, "ok");
         if (ev.found >= UNBELTED) setTimeout(toBrace, 400);
       }
@@ -1118,6 +1290,7 @@
       if (!document.hidden && $("simExit").classList.contains("hidden")) update(dt);
       draw();
       stats();
+      updateDoors();
       if (phase !== "done" && phase !== "intro" && !$("sim").classList.contains("hidden")) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -1126,6 +1299,7 @@
   // ---------- 결과 ----------
   function finish() {
     phase = "done";
+    stopAmbient(); $("simDoors").classList.add("hidden");
     ev.endAt = clock;
     renderSteps();
     banner("");
@@ -1152,15 +1326,15 @@
       let ok, d;
       const opened = e.openedAt !== null;
       if (e.hazard === "fire" || e.hazard === "debris") {
-        ok = opened ? -1 : e.assessed ? 1 : 0;
-        d = opened ? `${HAZARD_INFO[e.hazard].label}가 있는데 열었습니다${e.unassessedOpen ? " (창밖 확인 없이)" : ""}. 이 출구로 나간 승객이 다쳤습니다.` : e.assessed ? `창밖에서 ${HAZARD_INFO[e.hazard].label}를 확인하고 사용하지 않았습니다.` : "열지는 않았지만 창밖을 확인하지 않았습니다.";
+        ok = opened ? -1 : e.selfAct ? 0 : 1;
+        d = opened ? `${HAZARD_INFO[e.hazard].label}가 있는데 열었습니다${e.unassessedOpen ? " (승무원 보고 전에)" : ""}. 이 출구로 나간 승객이 다쳤습니다.` : e.selfAct ? "지시가 없어 승무원이 7초 뒤 스스로 막았습니다. 보고를 받으면 바로 '막기'를 지시하세요." : `승무원 보고(${HAZARD_INFO[e.hazard].label})를 받고 막도록 지시했습니다.`;
       } else if (e.hazard === "slideIn" || e.hazard === "jammed") {
         if (!opened) { ok = 0; d = "열지 않아 고장은 드러나지 않았습니다. 정상으로 보이는 출구는 열어 확인해야 합니다."; }
         else if (e.blockedAt !== null && e.failedAt !== null && e.blockedAt - e.failedAt <= 8) { ok = 1; d = `${HAZARD_INFO[e.hazard].label}를 보고 ${Math.max(0, e.blockedAt - e.failedAt).toFixed(0)}초 만에 막고 재유도했습니다.`; }
         else { ok = -1; d = `${HAZARD_INFO[e.hazard].label} 뒤 출구를 바로 막지 않아 승객이 몰렸습니다. 즉시 차단(Block)하고 다른 출구로 재유도(Redirect)합니다.`; }
       } else {
-        ok = opened ? (e.unassessedOpen ? 0 : 1) : -1;
-        d = opened ? (e.unassessedOpen ? "안전한 출구였지만 창밖 확인 없이 열었습니다." : "확인 후 열어 승객 " + e.served + "명을 탈출시켰습니다.") : "안전한 출구인데 열지 않아 탈출 시간이 늘었습니다.";
+        ok = opened ? (e.unassessedOpen || e.selfAct ? 0 : 1) : -1;
+        d = opened ? (e.unassessedOpen ? "안전한 출구였지만 승무원 보고 전에 열었습니다." : e.selfAct ? `지시가 없어 승무원이 7초 기다린 뒤 스스로 열었습니다(승객 ${e.served}명 탈출).` : "보고를 확인하고 동시에 열어 승객 " + e.served + "명을 탈출시켰습니다.") : "안전한 출구인데 막아서 탈출 시간이 늘었습니다.";
       }
       add(ok, `${e.id} 출구 · ${HAZARD_INFO[e.hazard].label}`, d);
     }
@@ -1235,7 +1409,7 @@ ${r.items.map((i) => `- [${i.ok === 1 ? "O" : i.ok === 0 ? "△" : "X"}] ${i.tit
   };
   $("simBack").addEventListener("click", () => {
     cancelAnimationFrame(raf);
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    stopAmbient();
     phase = "intro";
     window.FR_APP && window.FR_APP.home();
   });
@@ -1243,7 +1417,7 @@ ${r.items.map((i) => `- [${i.ok === 1 ? "O" : i.ok === 0 ? "△" : "X"}] ${i.tit
     S.sound = !S.sound;
     $("simSound").textContent = S.sound ? "소리 켜짐" : "소리 꺼짐";
     $("simSound").setAttribute("aria-pressed", String(!S.sound));
-    if (!S.sound && "speechSynthesis" in window) speechSynthesis.cancel();
+    setMute();
   });
   $("seClose").addEventListener("click", closeExitSheet);
   $("simExit").addEventListener("click", (e) => { if (e.target === $("simExit")) closeExitSheet(); });
