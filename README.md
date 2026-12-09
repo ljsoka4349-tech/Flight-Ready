@@ -95,7 +95,7 @@ api/models.js     Vercel 서버 함수: 최신 모델 목록
 api/config.js     Vercel 서버 함수: 서버 키·접근 코드 설정 여부
 package.json      서버 함수용 Anthropic SDK
 media/            영상(세로·가로)과 포스터 이미지
-tools/            영상을 다시 만드는 스크립트 (render.py 세로, render169.py 가로, soundtrack.py 음향 · 사례 #02는 *_jl516.py, #03은 render_bx391_doc.py·soundtrack_bx391_doc.py·doclib.py·sndlib.py)
+tools/            영상을 다시 만드는 스크립트 (사례별 render_*_doc.py 영상, soundtrack_*_doc.py 음향, 공통 도구 doclib.py·sndlib.py)
 ```
 
 ## 사고사례 추가하기
@@ -104,22 +104,19 @@ tools/            영상을 다시 만드는 스크립트 (render.py 세로, ren
 
 ## 영상 다시 만들기
 
-영상은 공개 조사 결과를 바탕으로 도형으로 그린 교육용 재구성 애니메이션이며, 실제 사고 영상이 아닙니다. 문구나 수치를 바꾸려면 `tools/render.py`를 고친 뒤 다시 만듭니다. Python 3, Pillow, NumPy, ffmpeg, Noto Sans CJK 한글 폰트가 필요합니다.
+영상은 공개 조사 결과를 바탕으로 도형으로 그린 교육용 재구성 애니메이션이며, 실제 사고 영상이 아닙니다. 문구나 수치를 바꾸려면 사례별 `tools/render_*_doc.py`를 고친 뒤 다시 만듭니다. 한 번 실행하면 세로·가로 영상이 함께 만들어집니다. Python 3, Pillow, NumPy, ffmpeg, Noto Sans CJK 한글 폰트가 필요합니다.
 
 ```bash
 cd tools
-python3 render.py ../media/oz214_9x16.mp4
-python3 render169.py ../media/oz214_16x9.mp4
-python3 render_jl516.py ../media/jl516_9x16.mp4      # 사례 #02
-python3 render169_jl516.py ../media/jl516_16x9.mp4
-python3 render_bx391_doc.py ../media/bx391_9x16.mp4 ../media/bx391_16x9.mp4   # 사례 #03 (다큐 재연 톤, doclib.py 사용)
-python3 soundtrack_bx391_doc.py soundtrack_bx391.wav
+python3 render_oz214_doc.py ../media/oz214_9x16.mp4 ../media/oz214_16x9.mp4   # 사례 #01
+python3 render_jl516_doc.py ../media/jl516_9x16.mp4 ../media/jl516_16x9.mp4   # 사례 #02
+python3 render_bx391_doc.py ../media/bx391_9x16.mp4 ../media/bx391_16x9.mp4   # 사례 #03
 ```
 
-음향은 외부 음원 없이 `tools/soundtrack.py`로 직접 합성합니다. 장면별 구성은 파일 맨 위 주석에 있습니다. 비명이나 사람 목소리는 넣지 않았습니다. 영상을 다시 만든 뒤 음향을 입히려면:
+음향은 외부 음원 없이 사례별 `tools/soundtrack_*_doc.py`로 직접 합성합니다. 장면별 구성은 파일 맨 위 주석에 있습니다. 비명이나 사람 목소리는 넣지 않았습니다. 영상을 다시 만든 뒤 음향을 입히려면:
 
 ```bash
-python3 soundtrack.py soundtrack.wav
+python3 soundtrack_oz214_doc.py soundtrack.wav
 ffmpeg -i ../media/oz214_9x16.mp4 -i soundtrack.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 128k -shortest -movflags +faststart out.mp4
 ```
 

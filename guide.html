@@ -344,19 +344,15 @@
       </ol>
 
       <h2 class="h2" id="render">영상 다시 만들기</h2>
-      <p>영상의 문구나 수치를 바꾸려면 <code>tools/render.py</code>를 고친 뒤 다시 만듭니다. Python 3, Pillow, NumPy, ffmpeg, Noto Sans CJK 한글 폰트가 필요합니다.</p>
+      <p>영상의 문구나 수치를 바꾸려면 사례별 <code>tools/render_*_doc.py</code>를 고친 뒤 다시 만듭니다. 한 번 실행하면 세로·가로 영상이 함께 만들어집니다. Python 3, Pillow, NumPy, ffmpeg, Noto Sans CJK 한글 폰트가 필요합니다.</p>
       <pre><code>cd tools
-python3 render.py ../media/oz214_9x16.mp4
-python3 render169.py ../media/oz214_16x9.mp4
-# 사례 #02
-python3 render_jl516.py ../media/jl516_9x16.mp4
-python3 render169_jl516.py ../media/jl516_16x9.mp4
-# 사례 #03 (다큐 재연 톤: 세로·가로를 한 번에, 공통 도구 doclib.py)
+# 사례 #01 · #02 · #03 (다큐 재연 톤, 공통 도구 doclib.py)
+python3 render_oz214_doc.py 세로.mp4 가로.mp4
+python3 render_jl516_doc.py 세로.mp4 가로.mp4
 python3 render_bx391_doc.py 세로.mp4 가로.mp4
-python3 soundtrack_bx391_doc.py soundtrack.wav</code></pre>
-      <p>음향은 외부 음원 없이 <code>tools/soundtrack.py</code>(사례 #02는 <code>soundtrack_jl516.py</code>, #03은 <code>soundtrack_bx391_doc.py</code>)로 합성하며, 만든 뒤 ffmpeg로 영상에 입힙니다.</p>
-      <pre><code>python3 soundtrack.py soundtrack.wav
-ffmpeg -i ../media/oz214_9x16.mp4 -i soundtrack.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 128k -shortest -movflags +faststart out.mp4</code></pre>
+python3 soundtrack_oz214_doc.py soundtrack.wav   # #02는 soundtrack_jl516_doc.py, #03은 soundtrack_bx391_doc.py</code></pre>
+      <p>음향은 외부 음원 없이 사례별 <code>tools/soundtrack_*_doc.py</code>로 합성하며, 만든 뒤 ffmpeg로 영상에 입힙니다.</p>
+      <pre><code>ffmpeg -i ../media/oz214_9x16.mp4 -i soundtrack.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 128k -shortest -movflags +faststart out.mp4</code></pre>
       <p>장면 길이를 바꾸면 <code>js/cases.js</code>의 <code>pauseAt</code>, <code>reviewFrom</code>, <code>impactAt</code>도 함께 맞춰야 퀴즈가 제 장면에서 멈춥니다.</p>
     </section>
 

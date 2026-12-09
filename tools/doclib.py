@@ -101,7 +101,8 @@ def flame(d_img, cx, cy, s, t, seed=0, k=1.0):
 
 # ---------------- 항공기 측면 (일반 도색, 기수 오른쪽) ----------------
 A321_DOORS = {1: 0.875, 2: 0.635, 3: 0.335, 4: 0.185}
-def aircraft_side(L, night=True, tail=(28, 62, 92)):
+B777_DOORS = {1: 0.875, 2: 0.665, 3: 0.43, 4: 0.17}
+def aircraft_side(L, night=True, tail=(28, 62, 92), doors=None, eng=1.0, win_col=None):
     S = 2  # 슈퍼샘플링
     Lp = L * S; h = 0.105 * Lp; y0 = 0.22 * Lp
     w, hh = int(Lp), int(0.36 * Lp)
@@ -125,8 +126,9 @@ def aircraft_side(L, night=True, tail=(28, 62, 92)):
     d.polygon(hstab, fill=(176, 181, 190, 255))
     # 엔진
     d.polygon([P(0.60, 0.45 * h), P(0.66, 0.45 * h), P(0.665, 0.65 * h), P(0.60, 0.65 * h)], fill=(170, 175, 182, 255))
-    d.rounded_rectangle([0.555 * Lp, y0 + 0.58 * h, 0.705 * Lp, y0 + 1.12 * h], int(0.25 * h), fill=(214, 217, 222, 255))
-    d.ellipse([0.69 * Lp, y0 + 0.6 * h, 0.715 * Lp, y0 + 1.1 * h], fill=(30, 32, 36, 255))
+    e0, e1 = y0 + 0.58 * h, y0 + 0.58 * h + 0.54 * h * eng
+    d.rounded_rectangle([0.705 * Lp - 0.15 * Lp * eng, e0, 0.705 * Lp, e1], int(0.25 * h * eng), fill=(214, 217, 222, 255))
+    d.ellipse([0.69 * Lp, e0 + 0.02 * h, 0.715 * Lp, e1 - 0.02 * h], fill=(30, 32, 36, 255))
     d.polygon(body, fill=(236, 238, 242, 255))
     d.polygon(vstab, fill=tail + (255,))
     d.polygon(wing, fill=(138, 144, 154, 255))
@@ -141,8 +143,8 @@ def aircraft_side(L, night=True, tail=(28, 62, 92)):
     im.alpha_composite(sh)
     d = ImageDraw.Draw(im)
     # 객실 창문 (밤에는 따뜻한 빛)
-    win = (255, 214, 150, 255) if night else (60, 70, 90, 255)
-    doors_fx = list(A321_DOORS.values())
+    win = win_col or ((255, 214, 150, 255) if night else (52, 62, 80, 255))
+    doors_fx = list((doors or A321_DOORS).values())
     fx = 0.19
     while fx < 0.86:
         if all(abs(fx - df) > 0.016 for df in doors_fx):
@@ -160,9 +162,9 @@ def aircraft_side(L, night=True, tail=(28, 62, 92)):
     d.line([P(0.17, -h / 2 + 3), P(0.9, -h / 2 + 3)], fill=(255, 255, 255, 120), width=max(2, int(0.002 * Lp)))
     return im.resize((L, int(hh / S)), Image.LANCZOS)
 
-def door_point(x0, top, L, n, flip=True):
+def door_point(x0, top, L, n, flip=True, doors=None):
     """월드 좌표의 문 아래(문턱) 위치"""
-    fx = A321_DOORS[n]
+    fx = (doors or A321_DOORS)[n]
     x = x0 + ((1 - fx) if flip else fx) * L
     y = top + 0.22 * L + 0.105 * L * 0.36
     return x, y
@@ -227,7 +229,7 @@ def place_aircraft(world, night=True):
 VP = (1600, 760); FOC = 1250
 def proj(x, y, z): return (VP[0] + FOC * x / z, VP[1] - FOC * y / z)
 
-def cabin_world(dim=1.0):
+def cabin_world(dim=1.0, day=False):
     img = vgrad(WW, WH, (52, 48, 44), (26, 24, 24)).convert("RGBA")
     d = ImageDraw.Draw(img)
     Z0, Z1 = 1.2, 30
@@ -248,8 +250,8 @@ def cabin_world(dim=1.0):
     for s in (-1, 1):
         z = Z1 - 0.4
         while z > Z0 + 0.3:
-            quad([(s * 1.89, -.35, z), (s * 1.89, -.05, z), (s * 1.89, -.05, z - .22), (s * 1.89, -.35, z - .22)], (20, 24, 34, 255))
-            quad([(s * 1.89, -.12, z), (s * 1.89, -.05, z), (s * 1.89, -.05, z - .22), (s * 1.89, -.12, z - .22)], (150, 146, 138, 255))   # 반쯤 내린 창 가리개
+            quad([(s * 1.89, -.35, z), (s * 1.89, -.05, z), (s * 1.89, -.05, z - .22), (s * 1.89, -.35, z - .22)], (196, 214, 232, 255) if day else (20, 24, 34, 255))
+            if not day: quad([(s * 1.89, -.12, z), (s * 1.89, -.05, z), (s * 1.89, -.05, z - .22), (s * 1.89, -.12, z - .22)], (150, 146, 138, 255))   # 반쯤 내린 창 가리개
             z -= 0.8
     # 선반(오버헤드빈): 아래면·앞면, 줄마다 이음선
     for s in (-1, 1):
